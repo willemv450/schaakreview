@@ -1,0 +1,31 @@
+# Schaakreview
+
+Je chess.com-partijen met review, puzzels om van je fouten te leren, en training voor opening, middenspel en eindspel.
+
+## Starten
+Dubbelklik op `Start Schaakreview.bat`. De site opent op http://localhost:4173. Laat het zwarte venster open zolang je speelt.
+
+## Waar staan mijn gegevens?
+Reviews en puzzelvoortgang staan alleen in de browser waarin je de site gebruikt. Wis je de browsergegevens, dan ben je ze kwijt.
+Download daarom af en toe een back-up bij Instellingen.
+
+## Ontwikkelen
+- `npm run dev`: site met automatisch verversen
+- `npm test`: tests
+- `npm run build`: nieuwe versie in `dist` zetten (nodig na elke wijziging, het startbestand gebruikt `dist`)
+
+## Een opening toevoegen
+Openingen staan in `src/lib/openings.ts`: zetten achter elkaar, met uitleg tussen accolades na je eigen zetten. `npm test` controleert of alles speelbaar is.
+
+## Puzzels
+`public/puzzles.csv` bevat bijna 17.000 puzzels uit de open database van Lichess (CC0, database.lichess.org). Een andere selectie maak je met `node scripts/kies-puzzels.mjs <bestand.csv>`.
+
+## Online
+De site draait op GitHub Pages. Elke wijziging op de branch `main` wordt automatisch getest, gebouwd en online gezet (`.github/workflows/pages.yml`).
+De naam van je chess.com-account vul je in bij Instellingen. Een standaardnaam voor alleen deze computer kan in `.env.local` met `VITE_USERNAME=`.
+
+## Licentie
+GPL-3.0-or-later, zie `LICENSE`. Stockfish 18 lite (GPLv3) staat in `public/engine`, met de broncode op https://github.com/nmrugg/stockfish.js. De licenties van de andere onderdelen staan in `public/licenties.txt`.
+
+## Gebruikt
+Partijen: openbare API van chess.com. Puzzels en eindspeldatabase: Lichess. Engine: Stockfish 18 lite. Bord: chessground.

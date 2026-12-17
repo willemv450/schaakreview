@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LABELS, scoreText, whiteWin, type Color } from '../lib/analysis'
+import { cachedGames, clocks, colorOf, sides, syncGames, type Game } from '../lib/chesscom'
+import { analyseGame, loadMoves } from '../lib/engine'
+import { explain, prettySan } from '../lib/explain'
+import { REVIEW_VERSION, uciOf, type GameReview, type ReviewMove } from '../lib/review'
+import { playMove } from '../lib/sound'
+import { getReview, saveReview, type Settings } from '../lib/store'
+import { Board } from '../components/Board'
+import { EvalGraph } from '../components/EvalGraph'
+import { Badge, LABEL_INFO } from '../components/labels'
+
+async function findGame(id: string, username: string, signal: AbortSignal): Promise<Game> {
+  const find = (g: Game[]) => g.find((x) => x.id === id)
+  const known = find(await cachedGames(username))
+  if (known) return known
+  await syncGames(username, () => {}, signal)
+  const game = find(await cachedGames(username))
+  if (!game) throw new Error('Deze partij staat niet tussen je partijen.')
+  return game
+}
+
+export function ReviewPage({ id, startPly, settings: { username, depth } }: { id: string; startPly: number; settings: Settings }) {
+  const [game, setGame] = useState<Game | null>(null)
+  const [review, setReview] = useState<GameReview | null>(null)
+  const [progress, setProgress] = useState(0)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    const live = () => !ctrl.signal.aborted
+    setError('')
+    setProgress(0)
+    ;(async () => {
+      const g = await findGame(id, username, ctrl.signal)
+      if (!live()) return
+      setGame(g)
+      const saved = attempt ? undefined : await getReview(id)
+      if (!live()) return
+      if (saved?.version === REVIEW_VERSION) return setReview(saved)
+      const fresh = await analyseGame(g, depth, ctrl.signal, setProgress)
+      await saveReview(fresh)
+      if (live()) setReview(fresh)
+    })().catch((e: Error) => { if (live()) setError(e instanceof TypeError ? 'chess.com is niet bereikbaar. Controleer je internetverbinding.' : e.message) })
+    return () => ctrl.abort()
+  }, [id, username, depth, attempt])
+
+  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/">Terug naar je partijen</a></div> : <p className="muted">Partij laden…</p>}</div>
+  return <Viewer {...{ game, review, progress, error, username, startPly }} redo={() => { setReview(null); setAttempt((n) => n + 1) }} />
+}
+
+interface ViewerProps { game: Game; review: GameReview | null; progress: number; error: string; username: string; startPly: number; redo: () => void }
+
+const ICON = { first: '⏮', previous: '◀', next: '▶', last: '⏭' }
+
+function Viewer({ game, review, progress, error, username, startPly, redo }: ViewerProps) {
+  const { moves, start } = useMemo(() => {
+    const { moves, chess } = loadMoves(game.pgn)
+    return { moves, start: moves[0]?.before ?? chess.fen() }
+  }, [game])
+  const times = useMemo(() => clocks(game.pgn), [game])
+  const me = colorOf(game, username)
+  const [ply, setPly] = useState(Math.min(startPly, moves.length))
+  const [view, setView] = useState<Color>(me)
+  const list = useRef<HTMLOListElement>(null)
+  const go = useCallback((p: number) => setPly(Math.min(moves.length, Math.max(0, p))), [moves.length])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, select, textarea') || e.ctrlKey || e.altKey || e.metaKey) return
+      const target = { ArrowLeft: ply - 1, ArrowRight: ply + 1, Home: 0, End: moves.length }[e.key]
+      if (target !== undefined) { e.preventDefault(); go(target) }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [go, ply, moves.length])
+
+  const heard = useRef(ply)
+  useEffect(() => {
+    if (heard.current !== ply && ply) playMove(moves[ply - 1].san)
+    heard.current = ply
+  }, [ply, moves])
+
+  useEffect(() => {
+    // Alleen de lijst zelf scrollen, niet de hele pagina.
+    const ol = list.current
+    if (!ol) return
+    const el = ol.querySelector<HTMLElement>('[aria-current]')
+    if (!el) ol.scrollTop = 0
+    else if (el.offsetTop < ol.scrollTop || el.offsetTop + el.offsetHeight > ol.scrollTop + ol.clientHeight) ol.scrollTop = el.offsetTop - ol.clientHeight / 2
+  }, [ply])
+
+  const current = review?.moves[ply - 1]
+  const last = moves[ply - 1]
+  const score = review && (current ? current.scoreAfter : review.start)
+  const isMyMistake = (m: ReviewMove) => m.color === me && ['mistake', 'miss', 'blunder'].includes(m.label)
+  const mistakes = review?.moves.flatMap((m, i) => (isMyMistake(m) ? [i + 1] : [])) ?? []
+  const nextMistake = mistakes.find((p) => p > ply)
+
+  const bar = (c: Color) => {
+    const p = c === 'w' ? game.white : game.black
+    // De klok van een speler verandert alleen bij diens eigen zetten.
+    let k = ply - 1
+    if (k >= 0 && moves[k].color !== c) k--
+    return <div className="player"><i className={`side ${c}`} /><b>{p.name}</b><span className="muted">{p.rating}</span>{times[k] && <time>{times[k]}</time>}</div>
+  }
+  const step = (icon: keyof typeof ICON, label: string, target: number, disabled: boolean) =>
+    <button onClick={() => go(target)} disabled={disabled} aria-label={label}>{ICON[icon]}{'︎'}</button>
+
+  return (
+    <div className="review">
+      <section className="board-side">
+        {bar(view === 'w' ? 'b' : 'w')}
+        <div className="board-row">
+          <div className={`evalbar ${view}`} role="img" aria-label={score ? `Evaluatie ${scoreText(score)}` : 'Nog geen evaluatie'}>
+            <i style={{ height: `${score ? whiteWin(score) : 50}%` }} />{score && <span>{scoreText(score)}</span>}
+          </div>
+          <Board fen={last?.after ?? start} orientation={view} lastMove={last && uciOf(last)} arrow={current && current.bestUci !== current.uci ? current.bestUci : undefined}
+            badge={current && { square: last.to, label: current.label }} />
+        </div>
+        {bar(view)}
+        <div className="controls">
+          {step('first', 'Naar het begin', 0, !ply)}
+          {step('previous', 'Vorige zet', ply - 1, !ply)}
+          {step('next', 'Volgende zet', ply + 1, ply === moves.length)}
+          {step('last', 'Naar het einde', moves.length, ply === moves.length)}
+          <button onClick={() => setView(view === 'w' ? 'b' : 'w')}>Bord draaien</button>
+        </div>
+      </section>
+
+      <section className="panel">
+        <header>
+          <h1>Tegen {sides(game, username).them.name}</h1>
+          <p className="muted">{game.opening}. <a href={game.url} target="_blank" rel="noreferrer">Bekijk op chess.com</a></p>
+        </header>
+
+        {!review && (error
+          ? <div className="notice"><p>{error}</p>{moves.length > 0 && <button onClick={redo}>Opnieuw proberen</button>}</div>
+          : <div className="working" role="status"><p>Stockfish bekijkt je zetten… {Math.round(progress * 100)}%</p><progress value={progress} /><p className="muted">Je kunt ondertussen al door de partij bladeren.</p></div>)}
+
+        {review && <>
+          <div className="comment" aria-live="polite">
+            {current
+              ? <><p className="verdict-line"><Badge label={current.label} /> <b>{prettySan(current.san)}</b> {LABEL_INFO[current.label].name}</p><p>{explain(current, current.color === me)}</p></>
+              : <><p className="verdict-line"><b>{mistakes.length ? `${mistakes.length} ${mistakes.length === 1 ? 'leermoment' : 'leermomenten'} in deze partij` : 'Geen fouten of blunders van jou'}</b></p><p>Blader met de pijltjestoetsen of klik op een zet.</p></>}
+            <div className="actions">
+              {nextMistake && <button className="primary" onClick={() => go(nextMistake)}>{nextMistake === mistakes[0] ? 'Naar je eerste fout' : 'Volgende fout van jou'}</button>}
+              {mistakes.length > 0 && <a className="button" href={`#/puzzels/fouten/${game.id}`}>Oefen deze fouten</a>}
+            </div>
+          </div>
+          <EvalGraph review={review} ply={ply} onSelect={go} />
+        </>}
+
+        <ol className="moves" ref={list}>
+          {Array.from({ length: Math.ceil(moves.length / 2) }, (_, row) => (
+            <li key={row}><span className="muted">{row + 1}.</span>
+              {[row * 2, row * 2 + 1].map((i) => moves[i] && (
+                <button key={i} aria-current={ply === i + 1 ? 'step' : undefined} onClick={() => go(i + 1)}>
+                  {review && <Badge label={review.moves[i].label} />}{prettySan(moves[i].san)}
+                </button>
+              ))}
+            </li>
+          ))}
+        </ol>
+
+        {review && <>
+          <table className="score">
+            <thead><tr><th><span className="sr">Onderdeel</span></th><th>{game.white.name}</th><th>{game.black.name}</th></tr></thead>
+            <tbody>
+              <tr className="accuracy"><th>Accuraatheid</th>{(['w', 'b'] as const).map((c) => <td key={c}>{review.accuracy[c]?.toFixed(1) ?? '–'}</td>)}</tr>
+              {game.chesscom && <tr className="muted"><th>Volgens chess.com</th><td>{game.chesscom.white.toFixed(1)}</td><td>{game.chesscom.black.toFixed(1)}</td></tr>}
+              {LABELS.map((l) => <tr key={l}><th><Badge label={l} /> {LABEL_INFO[l].name}</th><td>{review.counts.w[l]}</td><td>{review.counts.b[l]}</td></tr>)}
+            </tbody>
+          </table>
+          <button className="quiet" onClick={redo}>Review opnieuw berekenen</button>
+        </>}
+      </section>
+    </div>
+  )
+}

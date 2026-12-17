@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { applyResult, takePuzzle, type Puzzle } from '../lib/puzzles'
+import { DEFAULT_STATS, getStats, saveStats, type PuzzleStats, type Settings } from '../lib/store'
+import { PuzzleSolver } from './PuzzleSolver'
+
+/** Puzzels over één thema of opening. Geef een `key` mee met thema en kleur om opnieuw te beginnen. */
+export function PuzzleTrainer({ theme, side, children }: { theme: string; side: Settings['side']; children?: ReactNode }) {
+  const [stats, setStats] = useState<PuzzleStats>(DEFAULT_STATS)
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
+  const [error, setError] = useState('')
+  const [delta, setDelta] = useState<number | null>(null)
+  const request = useRef(0)
+  const statsRef = useRef(stats)
+
+  const next = useCallback(async () => {
+    const mine = ++request.current
+    setPuzzle(null)
+    setDelta(null)
+    setError('')
+    try {
+      const found = await takePuzzle(theme, side, statsRef.current)
+      if (mine === request.current) setPuzzle(found)
+    } catch (e) {
+      if (mine === request.current) setError(e instanceof TypeError ? 'De puzzels konden niet worden geladen. Draait het startvenster nog?' : (e as Error).message)
+    }
+  }, [theme, side])
+
+  useEffect(() => {
+    let live = true
+    getStats().then((s) => { if (live) { statsRef.current = s; setStats(s); next() } })
+    return () => { live = false; request.current++ }
+  }, [next])
+
+  const info = <>
+    <div className="tally">
+      <p className="rating"><b>{stats.rating}</b> puzzelrating {delta !== null && <span className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '+' : ''}{delta}</span>}</p>
+      <p>Reeks <b>{stats.streak}</b>, beste <b>{stats.bestStreak}</b>. Opgelost: <b>{stats.solved}</b> van {stats.played}.</p>
+    </div>
+    {children}
+  </>
+
+  if (!puzzle) return (
+    <div className="review">
+      <div className="board-side"><div className="board placeholder">
+        {error ? <div className="notice"><p>{error}</p><div className="actions"><button onClick={next}>Opnieuw proberen</button><a className="button" href="#/puzzels/fouten">Mijn fouten oefenen</a></div></div> : <p className="muted">Puzzel laden…</p>}
+      </div></div>
+      <section className="panel">{info}</section>
+    </div>
+  )
+  return (
+    <PuzzleSolver key={puzzle.id} puzzle={puzzle} onNext={next}
+      onResult={(ok) => {
+        const s = applyResult(statsRef.current, puzzle, ok)
+        setDelta(s.rating - statsRef.current.rating)
+        statsRef.current = s
+        setStats(s)
+        saveStats(s)
+      }}>{info}</PuzzleSolver>
+  )
+}
