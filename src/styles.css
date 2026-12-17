@@ -41,10 +41,12 @@ progress::-moz-progress-bar { background: var(--accent); }
 .menu-item[aria-current] { background: var(--active); color: #fff; }
 .menu-item[aria-current] .icon { color: var(--accent); }
 .menu-item[aria-current]::before { content: ''; position: absolute; left: -.85rem; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--accent); }
-.submenu { display: grid; gap: 2px; margin: .2rem 0 .4rem 2.6rem; padding-left: .5rem; border-left: 1px solid #2b4237; }
-.submenu a { padding: .4rem .7rem; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 550; transition: background .15s, color .15s; }
+.submenu { display: grid; gap: 2px; margin: .2rem 0 .4rem 1.75rem; padding-left: .5rem; border-left: 1px solid #2b4237; }
+.submenu a { display: flex; align-items: center; gap: .55rem; padding: .4rem .7rem; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 550; transition: background .15s, color .15s; }
 .submenu a:hover { color: var(--text); background: var(--hover); }
 .submenu a[aria-current] { color: var(--accent); background: var(--hover); }
+.submenu .icon { width: 19px; height: 19px; color: #86b39b; }
+.submenu a[aria-current] .icon, .submenu a:hover .icon { color: var(--accent); }
 .sidebar-foot { margin-top: auto; display: grid; gap: 3px; padding-top: .75rem; border-top: 1px solid #25382f; }
 .sidebar .foot-item, .sidebar button.foot-item:hover:not(:disabled) { display: flex; align-items: center; justify-content: flex-start; gap: .85rem; min-height: 44px; padding: 0 .9rem; border: 0; border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 600; background: none; }
 .sidebar .foot-item:hover, .sidebar button.foot-item:hover:not(:disabled) { background: var(--hover); color: var(--text); }
@@ -210,6 +212,34 @@ cg-board square.check { background: radial-gradient(#ee3d30 0, rgb(238 61 48 / .
 .puzzle-nav { margin-top: .6rem; }
 .puzzle-nav button, .puzzle-nav button:last-child { flex: 1; min-width: 44px; min-height: 44px; }
 .why { color: var(--text); line-height: 1.55; }
+/* Coach Tyrone */
+.puzzle-talk, .review-talk { display: grid; gap: .75rem; align-content: start; }
+.coach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .8rem; align-items: start; }
+.coach .avatar { width: 56px; height: 56px; }
+.bubble { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .75rem 1rem; display: grid; gap: .4rem; min-height: 76px; align-content: start; line-height: 1.5; }
+.bubble::before { content: ''; position: absolute; left: -8px; top: 21px; width: 14px; height: 14px; background: var(--surface); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.coach.ok .bubble, .coach.ok .bubble::before { border-color: var(--win); }
+.coach.bad .bubble, .coach.bad .bubble::before { border-color: var(--loss); }
+.bubble p { margin: 0; }
+.bubble-title { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.bubble-title b { font-size: 1.05rem; display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.bubble .idea { font-size: .78rem; font-weight: 700; padding: .1rem .55rem; border-radius: 999px; background: var(--raised); color: var(--accent); }
+.bubble .note { font-size: .85rem; color: var(--muted); }
+.bubble .joke { font-size: .9rem; color: var(--accent); font-style: italic; }
+.hint-button small { color: var(--muted); font-weight: 400; }
+.solution li button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: .1rem; width: 100%; min-height: 44px; padding: .35rem .6rem; border-radius: 8px; }
+.solution li button:hover:not(:disabled) { background: var(--raised); }
+.solution li button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.solution li button[aria-current] { background: var(--raised); }
+.solution li button:disabled { cursor: default; }
+.solution li:has(button) { padding-left: 0; }
+.solution li.mine:has(button) { border-left-width: 3px; }
+@media (max-width: 700px) {
+  .coach { gap: .6rem; }
+  .coach .avatar { width: 42px; height: 42px; }
+  .bubble { padding: .6rem .8rem; min-height: 0; }
+  .bubble::before { top: 14px; }
+}
 .browsing { color: var(--accent); font-size: .92rem; }
 .solution { display: grid; gap: .4rem; padding-top: .6rem; border-top: 1px solid var(--line); }
 .solution h3 { margin: 0; font-size: .95rem; }

@@ -5,6 +5,7 @@ import { ENDGAMES, LEVEL } from './endgames'
 import { lang, locale, setLang, t, tr, type Text } from './i18n'
 import { OPENINGS, parseLine } from './openings'
 import { SETS, THEMES } from './puzzles'
+import { SAYINGS } from './tyrone'
 import { DEFAULT_SETTINGS, parseBackup } from './store'
 
 afterEach(() => setLang('en'))
@@ -25,6 +26,7 @@ const texts: [string, Text][] = [
   ...THEMES.map(([id, name]): [string, Text] => [`theme ${id}`, name]),
   ...[...SETS.middenspel, ...SETS.eindspel].flatMap(([id, name, text]): [string, Text][] => [[`set ${id}`, name], [`set ${id}`, text]]),
   ...Object.entries(LABEL_INFO).map(([id, l]): [string, Text] => [`label ${id}`, l.name]),
+  ...Object.entries(SAYINGS).flatMap(([id, list]) => list.map((s): [string, Text] => [`Tyrone ${id}`, s])),
 ]
 
 describe('taal', () => {

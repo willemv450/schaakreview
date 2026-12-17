@@ -1,4 +1,5 @@
-import type { PieceSymbol } from 'chess.js'
+import type { Move, PieceSymbol, Square } from 'chess.js'
+import type { Shape } from './coach'
 import { winFor } from './analysis'
 import { applyUci, type ReviewMove } from './review'
 import { t, type Text } from './i18n'
@@ -24,7 +25,7 @@ export function explain(m: ReviewMove, mine: boolean): string {
     case 'best': return won ? t('Checkmate!', 'Schaakmat!') : t('The best move in this position.', 'De beste zet in deze stelling.')
     case 'good': return t(`Fine move. ${best} was slightly more accurate.`, `Prima zet. ${best} was net iets nauwkeuriger.`)
   }
-  const why = reason(m, mine)
+  const why = reason(m, mine)?.text
   const before = Math.round(winFor(m.scoreBefore, m.color))
   const after = Math.round(winFor(m.scoreAfter, m.color))
   const chance = mine ? t(`Your winning chance went from ${before}% to ${after}%.`, `Je winstkans ging van ${before}% naar ${after}%.`)
@@ -35,27 +36,57 @@ export function explain(m: ReviewMove, mine: boolean): string {
   return `${start}${why ?? chance} ${t(`${best} was better.`, `Beter was ${best}.`)}`
 }
 
-function reason(m: ReviewMove, mine: boolean): string | null {
+function reason(m: ReviewMove, mine: boolean): { text: string; threat?: Move } | null {
   const sign = m.color === 'w' ? 1 : -1
   const mateFor = (s: typeof m.scoreBefore) => (s.kind === 'mate' && !s.winner ? s.value * sign : 0)
   const had = mateFor(m.scoreBefore)
   const now = mateFor(m.scoreAfter)
-  if (had > 0 && now <= 0) return had === 1 ? t('There was mate in one here.', 'Hier lag mat in één.') : t(`There was mate in ${had} here.`, `Hier lag mat in ${had}.`)
-  if (m.scoreAfter.winner && m.scoreAfter.winner !== m.color) return t('This is checkmate.', 'Dit is schaakmat.')
-  if (now < 0 && had >= 0) return mine ? t(`Now your opponent can mate in ${-now}.`, `Nu kan je tegenstander mat geven in ${-now}.`) : t(`Now you can mate in ${-now}.`, `Nu kun je mat geven in ${-now}.`)
+  const say = (text: string, threat?: Move) => ({ text, threat })
+  if (had > 0 && now <= 0) return say(had === 1 ? t('There was mate in one here.', 'Hier lag mat in één.') : t(`There was mate in ${had} here.`, `Hier lag mat in ${had}.`))
+  if (m.scoreAfter.winner && m.scoreAfter.winner !== m.color) return say(t('This is checkmate.', 'Dit is schaakmat.'))
+  if (now < 0 && had >= 0) return say(mine ? t(`Now your opponent can mate in ${-now}.`, `Nu kan je tegenstander mat geven in ${-now}.`) : t(`Now you can mate in ${-now}.`, `Nu kun je mat geven in ${-now}.`))
   const threat = biggestWin(m.fenAfter)
   const played = applyUci(m.fenBefore, m.uci)
   // Wat je met deze zet zelf sloeg telt mee: een gelijke ruil is geen verlies.
   if (threat && threat.gain - (played.captured ? VALUE[played.captured] : 0) >= 2) {
     const piece = PIECE[threat.move.captured!], square = threat.move.to, san = prettySan(threat.move.san)
-    return mine ? t(`Now your opponent can win ${piece[0]} on ${square} with ${san}.`, `Nu kan je tegenstander ${piece[1]} op ${square} winnen met ${san}.`)
-      : t(`Now you can win ${piece[0]} on ${square} with ${san}.`, `Nu kun je ${piece[1]} op ${square} winnen met ${san}.`)
+    return say(mine ? t(`Now your opponent can win ${piece[0]} on ${square} with ${san}.`, `Nu kan je tegenstander ${piece[1]} op ${square} winnen met ${san}.`)
+      : t(`Now you can win ${piece[0]} on ${square} with ${san}.`, `Nu kun je ${piece[1]} op ${square} winnen met ${san}.`), threat.move)
   }
   if (m.bestUci !== m.uci) {
     const b = applyUci(m.fenBefore, m.bestUci)
     if (b.captured && b.captured !== 'p' && captureGain(b) >= 2)
-      return mine ? t(`You could have won ${PIECE[b.captured][0]} on ${b.to}.`, `Je had ${PIECE[b.captured][1]} op ${b.to} kunnen winnen.`)
-        : t(`Your opponent could have won ${PIECE[b.captured][0]} on ${b.to}.`, `Je tegenstander had ${PIECE[b.captured][1]} op ${b.to} kunnen winnen.`)
+      return say(mine ? t(`You could have won ${PIECE[b.captured][0]} on ${b.to}.`, `Je had ${PIECE[b.captured][1]} op ${b.to} kunnen winnen.`)
+        : t(`Your opponent could have won ${PIECE[b.captured][0]} on ${b.to}.`, `Je tegenstander had ${PIECE[b.captured][1]} op ${b.to} kunnen winnen.`))
   }
   return null
+}
+
+/** Wat Tyrone in de review zegt: hooguit twee zinnen, met pijlen voor het bord. */
+export interface ReviewSay { text: string; note?: string; marks: Shape[]; queen: boolean }
+
+/**
+ * Bij een fout: eerst wat er misging en wat de tegenstander nu kan (rode pijl), dan wat beter was (groene pijl).
+ * De winstkans staat los, als klein label. Bij een goede zet: het oordeel, en wat de zet doet als dat duidelijk is.
+ */
+export function reviewSay(m: ReviewMove, mine: boolean, doing?: { text: string; marks: Shape[] } | null): ReviewSay {
+  const best = prettySan(m.bestSan)
+  const bestArrow: Shape[] = m.bestUci !== m.uci ? [{ from: m.bestUci.slice(0, 2) as Square, to: m.bestUci.slice(2, 4) as Square, color: 'green' }] : []
+  if (!['inaccuracy', 'mistake', 'miss', 'blunder'].includes(m.label)) {
+    const base = explain(m, mine)
+    const won = m.scoreAfter.winner === m.color
+    return { text: doing && !won && m.label !== 'good' ? `${base} ${doing.text}` : base, marks: [...(m.label === 'good' ? bestArrow : doing?.marks ?? [])], queen: false }
+  }
+  const why = reason(m, mine)
+  const before = Math.round(winFor(m.scoreBefore, m.color))
+  const after = Math.round(winFor(m.scoreAfter, m.color))
+  const note = mine ? t(`Your winning chance ${before}% → ${after}%`, `Je winstkans ${before}% → ${after}%`)
+    : t(`Their winning chance ${before}% → ${after}%`, `Hun winstkans ${before}% → ${after}%`)
+  const first = why?.text ?? (m.label === 'miss'
+    ? mine ? t('Your opponent had just made a mistake, but it went unpunished.', 'Je tegenstander maakte net een fout, maar die bleef onbestraft.')
+      : t('You had just made a mistake, but it went unpunished.', 'Jij maakte net een fout, maar die bleef onbestraft.')
+    : mine ? t('This makes your position clearly worse.', 'Hierdoor wordt je stelling duidelijk slechter.')
+      : t('This makes their position clearly worse.', 'Hierdoor wordt hun stelling duidelijk slechter.'))
+  const threat: Shape[] = why?.threat ? [{ from: why.threat.from, to: why.threat.to, color: 'red' }, { from: why.threat.to, color: 'red' }] : []
+  return { text: `${first} ${t(`${best} was better.`, `Beter was ${best}.`)}`, note, marks: [...threat, ...bestArrow], queen: mine && why?.threat?.captured === 'q' }
 }

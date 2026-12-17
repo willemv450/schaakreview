@@ -6,7 +6,8 @@ import type { GameReview } from './review'
 /** Alles staat in IndexedDB van deze browser. */
 export interface Mistake { ply: number; color: Color; fen: string; played: string; best: string; label: Label; loss: number }
 export interface Summary { createdAt: number; accuracy: GameReview['accuracy']; counts: GameReview['counts']; mistakes: Mistake[] }
-export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color; language: Lang }
+/** `jokes`: of coach Tyrone soms een grap maakt. Uit: alleen de zakelijke uitleg. */
+export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color; language: Lang; jokes: boolean }
 export interface PuzzleStats { rating: number; streak: number; bestStreak: number; solved: number; played: number; seen: string[] }
 export type MistakeProgress = Record<string, { tries: number; solvedAt?: number; lastAt: number }>
 
@@ -14,7 +15,7 @@ export type MistakeProgress = Record<string, { tries: number; solvedAt?: number;
 export type Progress = Record<string, number>
 
 // Een eigen standaardnaam kan in .env.local staan. Dat bestand blijft op deze computer.
-export const DEFAULT_SETTINGS: Settings = { username: import.meta.env.VITE_USERNAME ?? '', depth: 'normaal', sound: true, side: 'both', language: 'en' }
+export const DEFAULT_SETTINGS: Settings = { username: import.meta.env.VITE_USERNAME ?? '', depth: 'normaal', sound: true, side: 'both', language: 'en', jokes: true }
 export const DEFAULT_STATS: PuzzleStats = { rating: 1000, streak: 0, bestStreak: 0, solved: 0, played: 0, seen: [] }
 
 export const getSettings = async () => ({ ...DEFAULT_SETTINGS, ...(await get<Settings>('settings')) })

@@ -72,6 +72,11 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
         <legend>{t('Sound', 'Geluid')}</legend>
         <label className="option"><input type="checkbox" checked={settings.sound} onChange={(e) => { const sound = e.target.checked; setSoundEnabled(sound); play('move'); onChange({ ...settings, sound }) }} /><span><b>{t('Sound for moves and puzzles', 'Geluid bij zetten en puzzels')}</b></span></label>
       </fieldset>
+      <fieldset>
+        <legend>{t('Coach Tyrone', 'Coach Tyrone')}</legend>
+        <label className="option"><input type="checkbox" checked={settings.jokes} onChange={(e) => onChange({ ...settings, jokes: e.target.checked })} /><span><b>{t('Jokes', 'Grapjes')}</b>
+          <small>{t('Now and then a joke after the explanation. Off: only the explanation itself.', 'Af en toe een grap na de uitleg. Uit: alleen de uitleg zelf.')}</small></span></label>
+      </fieldset>
       <section>
         <h2>{t('Backup', 'Back-up')}</h2>
         <p className="muted">{t('Your reviews and puzzle progress are stored only in this browser. Download a backup to keep them or to take them to another device.',

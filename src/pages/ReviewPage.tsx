@@ -2,14 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LABELS, scoreText, whiteWin, type Color } from '../lib/analysis'
 import { cachedGames, clocks, colorOf, openingOf, sides, syncGames, type Game } from '../lib/chesscom'
 import { analyseGame, loadMoves } from '../lib/engine'
-import { explain, prettySan } from '../lib/explain'
+import { idea } from '../lib/coach'
+import { prettySan, reviewSay } from '../lib/explain'
 import { t } from '../lib/i18n'
-import { REVIEW_VERSION, uciOf, type GameReview, type ReviewMove } from '../lib/review'
+import { applyUci, REVIEW_VERSION, uciOf, type GameReview, type ReviewMove } from '../lib/review'
 import { playMove } from '../lib/sound'
 import { getReview, saveReview, type Settings } from '../lib/store'
 import { Board } from '../components/Board'
 import { EvalGraph } from '../components/EvalGraph'
 import { Badge, labelName } from '../components/labels'
+import { Coach, type Tone } from '../components/Tyrone'
+import { MOOD, saying, type Mood, type Moment } from '../lib/tyrone'
 
 async function findGame(id: string, username: string, signal: AbortSignal): Promise<Game> {
   const find = (g: Game[]) => g.find((x) => x.id === id)
@@ -55,6 +58,19 @@ interface ViewerProps { game: Game; review: GameReview | null; progress: number;
 
 const ICON = { first: '⏮', previous: '◀', next: '▶', last: '⏭' }
 
+/** Alleen bij je eigen zetten maakt Tyrone soms een grap, nooit over je tegenstander. */
+function momentOf(m: ReviewMove, mine: boolean, queen: boolean): Moment | null {
+  if (!mine) return null
+  if (m.scoreAfter.winner === m.color) return 'mate'
+  if (m.label === 'brilliant') return 'brilliant'
+  if (m.label === 'great' || m.label === 'best') return 'good'
+  if (queen && (m.label === 'blunder' || m.label === 'mistake')) return 'queenLost'
+  if (m.label === 'blunder') return 'blunder'
+  if (m.label === 'mistake' || m.label === 'miss') return 'mistake'
+  return null
+}
+const BAD = ['mistake', 'miss', 'blunder']
+
 function Viewer({ game, review, progress, error, username, startPly, redo }: ViewerProps) {
   const { moves, start } = useMemo(() => {
     const { moves, chess } = loadMoves(game.pgn)
@@ -69,7 +85,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, select, textarea') || e.ctrlKey || e.altKey || e.metaKey) return
+      if ((e.target instanceof Element && e.target.closest('input, select, textarea')) || e.ctrlKey || e.altKey || e.metaKey) return
       const target = { ArrowLeft: ply - 1, ArrowRight: ply + 1, Home: 0, End: moves.length }[e.key]
       if (target !== undefined) { e.preventDefault(); go(target) }
     }
@@ -93,6 +109,15 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
   }, [ply])
 
   const current = review?.moves[ply - 1]
+  const mine = current?.color === me
+  const said = useMemo(() => {
+    if (!current) return null
+    const doing = mine ? idea(applyUci(current.fenBefore, current.uci)) : null
+    return reviewSay(current, mine, doing)
+  }, [current, mine])
+  const moment = current && said ? momentOf(current, mine, said.queen) : null
+  const mood: Mood = moment ? MOOD[moment] : current && BAD.includes(current.label) ? 'surprised' : current?.label === 'inaccuracy' ? 'thinking' : 'happy'
+  const tone: Tone = !current || !mine ? '' : BAD.includes(current.label) ? 'bad' : ['brilliant', 'great', 'best'].includes(current.label) ? 'ok' : ''
   const last = moves[ply - 1]
   const score = review && (current ? current.scoreAfter : review.start)
   const isMyMistake = (m: ReviewMove) => m.color === me && ['mistake', 'miss', 'blunder'].includes(m.label)
@@ -117,7 +142,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
           <div className={`evalbar ${view}`} role="img" aria-label={score ? `${t('Evaluation', 'Evaluatie')} ${scoreText(score)}` : t('No evaluation yet', 'Nog geen evaluatie')}>
             <i style={{ height: `${score ? whiteWin(score) : 50}%` }} />{score && <span>{scoreText(score)}</span>}
           </div>
-          <Board fen={last?.after ?? start} orientation={view} lastMove={last && uciOf(last)} arrow={current && current.bestUci !== current.uci ? current.bestUci : undefined}
+          <Board fen={last?.after ?? start} orientation={view} lastMove={last && uciOf(last)} shapes={said?.marks}
             badge={current && { square: last.to, label: current.label }} />
         </div>
         {bar(view)}
@@ -141,10 +166,12 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
           : <div className="working" role="status"><p>{t('Stockfish is checking your moves…', 'Stockfish bekijkt je zetten…')} {Math.round(progress * 100)}%</p><progress value={progress} /><p className="muted">{t('Meanwhile you can already step through the game.', 'Je kunt ondertussen al door de partij bladeren.')}</p></div>)}
 
         {review && <>
-          <div className="comment" aria-live="polite">
-            {current
-              ? <><p className="verdict-line"><Badge label={current.label} /> <b>{prettySan(current.san)}</b> {labelName(current.label)}</p><p>{explain(current, current.color === me)}</p></>
-              : <><p className="verdict-line"><b>{mistakes.length ? t(`${mistakes.length} learning ${mistakes.length === 1 ? 'moment' : 'moments'} in this game`, `${mistakes.length} ${mistakes.length === 1 ? 'leermoment' : 'leermomenten'} in deze partij`) : t('No mistakes or blunders by you', 'Geen fouten of blunders van jou')}</b></p><p>{t('Step through with the arrow keys or click a move.', 'Blader met de pijltjestoetsen of klik op een zet.')}</p></>}
+          <div className="review-talk">
+            {current && said
+              ? <Coach mood={mood} tone={tone} title={<><Badge label={current.label} /> {prettySan(current.san)} {labelName(current.label)}</>} note={said.note}
+                joke={moment ? saying(moment, `${game.id}:${ply}`) : null}><p>{said.text}</p></Coach>
+              : <Coach mood={mistakes.length ? 'thinking' : 'happy'} title={mistakes.length ? t(`${mistakes.length} learning ${mistakes.length === 1 ? 'moment' : 'moments'} in this game`, `${mistakes.length} ${mistakes.length === 1 ? 'leermoment' : 'leermomenten'} in deze partij`) : t('No mistakes or blunders by you', 'Geen fouten of blunders van jou')}>
+                <p>{t('Step through with the arrow keys or click a move.', 'Blader met de pijltjestoetsen of klik op een zet.')}</p></Coach>}
             <div className="actions">
               {nextMistake && <button className="primary" onClick={() => go(nextMistake)}>{nextMistake === mistakes[0] ? t('To your first mistake', 'Naar je eerste fout') : t('Your next mistake', 'Volgende fout van jou')}</button>}
               {mistakes.length > 0 && <a className="button" href={`#/puzzels/fouten/${game.id}`}>{t('Practise these mistakes', 'Oefen deze fouten')}</a>}

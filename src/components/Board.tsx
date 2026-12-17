@@ -6,6 +6,7 @@ import type { Key } from 'chessground/types'
 import { useEffect, useRef, useState } from 'react'
 import type { Color, Label } from '../lib/analysis'
 import { t, tr, type Text } from '../lib/i18n'
+import type { Shape } from '../lib/coach'
 import { LABEL_INFO } from './labels'
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   arrow?: string
   hint?: string
   badge?: { square: string; label: Label }
+  /** Pijlen en cirkels die bij de uitleg horen. */
+  shapes?: Shape[]
   /** Zonder onMove is het bord alleen om te kijken. */
   onMove?: (uci: string) => void
   /** Ophogen zet de stukken terug naar `fen`, ook als die gelijk bleef. */
@@ -25,7 +28,7 @@ const split = (uci?: string) => (uci ? ([uci.slice(0, 2), uci.slice(2, 4)] as Ke
 const GLYPH: Partial<Record<PieceSymbol, string>> = { q: '♛', r: '♜', b: '♝', n: '♞' }
 const NAME: Partial<Record<PieceSymbol, Text>> = { q: ['Queen', 'Dame'], r: ['Rook', 'Toren'], b: ['Bishop', 'Loper'], n: ['Knight', 'Paard'] }
 
-export function Board({ fen, orientation, lastMove, arrow, hint, badge, onMove, revision }: Props) {
+export function Board({ fen, orientation, lastMove, arrow, hint, badge, shapes: marks = [], onMove, revision }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const [promotion, setPromotion] = useState<string | null>(null)
@@ -67,6 +70,7 @@ export function Board({ fen, orientation, lastMove, arrow, hint, badge, onMove, 
     const shapes: DrawShape[] = []
     if (arrow) { const [orig, dest] = split(arrow)!; shapes.push({ orig, dest, brush: 'green' }) }
     if (hint) shapes.push({ orig: hint as Key, brush: 'yellow' })
+    for (const s of marks) shapes.push({ orig: s.from as Key, dest: s.to as Key | undefined, brush: s.color })
     if (badge) {
       const { color, symbol } = LABEL_INFO[badge.label]
       shapes.push({
@@ -75,7 +79,7 @@ export function Board({ fen, orientation, lastMove, arrow, hint, badge, onMove, 
       })
     }
     api.current!.setAutoShapes(shapes)
-  }, [arrow, hint, badge?.square, badge?.label, fen])
+  }, [arrow, hint, badge?.square, badge?.label, fen, JSON.stringify(marks)])
 
   return (
     <div className="board">

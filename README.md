@@ -24,6 +24,7 @@ Openingen staan in `src/lib/openings.ts`: zetten achter elkaar, met uitleg tusse
 ## Waar zit wat
 - Home (`#/`): je laatste partijen, de volgende puzzel, je trainingsvoortgang en een kleine ratinggrafiek. De partijenlijst staat op `#/partijen`.
 - Puzzeluitleg: `src/lib/coach.ts` legt goede en foute zetten uit vanuit de stelling en `tactics.ts`; zonder duidelijke reden toont hij het oordeel van Stockfish.
+- Coach Tyrone: zijn gezichten en het wolkje staan in `src/components/Tyrone.tsx`, zijn vaste uitspraken in `src/lib/tyrone.ts` (alleen grapjes, nooit schaakinhoud; uit te zetten bij Settings). De hintstappen staan in `src/lib/hints.ts`.
 - Insights (`#/insights`): berekend in `src/lib/insights.ts`, alleen uit de partijen en reviews in je browser. Een sterk of zwak punt pas vanaf 10 partijen.
 
 ## Puzzels

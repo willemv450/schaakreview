@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { classify, gameAccuracy, scoreText, whiteWin, type ClassifyInput, type PositionEval, type Score } from './analysis'
 import { engineCount } from './engine'
-import { explain, prettySan } from './explain'
+import { explain, prettySan, reviewSay } from './explain'
 import { setLang } from './i18n'
 import { buildReview, terminalScore } from './review'
 import { biggestWin, isObvious, isSacrifice } from './tactics'
@@ -118,6 +118,20 @@ describe('review', () => {
     setLang('nl')
     expect(text('4k3/p5p1/5n2/8/7B/8/8/4K3 w - - 0 1', 'Bxf6')).toContain('winstkans')
     expect(text('4k3/p5p1/8/8/7B/8/8/4K3 w - - 0 1', 'Bf6')).toContain('de loper op f6 winnen')
+    setLang('en')
+  })
+  it('laat Tyrone bij een fout in twee zinnen zeggen wat misging en wat beter was, met pijlen', () => {
+    const c = new Chess('4k3/p5p1/8/8/7B/8/8/4K3 w - - 0 1')
+    c.move('Bf6')
+    const r = buildReview('x', c.history({ verbose: true }), [evalOf(cp(200), 'e1f1', cp(190)), evalOf(cp(-200), 'a7a6')])
+    const said = reviewSay(r.moves[0], true)
+    expect(said.text).toBe('Now your opponent can win the bishop on f6 with gxf6. ♚︎f1 was better.')
+    expect(said.text.split(/[.!?] /).length).toBeLessThanOrEqual(2)
+    expect(said.note).toMatch(/^Your winning chance \d+% → \d+%$/)
+    expect(said.marks).toEqual([{ from: 'g7', to: 'f6', color: 'red' }, { from: 'f6', color: 'red' }, { from: 'e1', to: 'f1', color: 'green' }])
+    expect(said.queen).toBe(false)
+    setLang('nl')
+    expect(reviewSay(r.moves[0], true).text).toBe('Nu kan je tegenstander de loper op f6 winnen met gxf6. Beter was ♚︎f1.')
     setLang('en')
   })
   it('ziet pat als gelijkspel', () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon, type IconName } from './components/Icon'
 import { setLang, t, tr, type Text } from './lib/i18n'
+import { setJokes } from './lib/tyrone'
 import { play, setSoundEnabled } from './lib/sound'
 import { DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
 import { GamesPage } from './pages/GamesPage'
@@ -13,12 +14,12 @@ import { TrainingPage } from './pages/TrainingPage'
 
 const readRoute = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
 
-interface Item { key: string; href: string; icon: IconName; text: Text; sub?: [href: string, text: Text][] }
+interface Item { key: string; href: string; icon: IconName; text: Text; sub?: [href: string, text: Text, icon: IconName][] }
 const MENU: Item[] = [
   { key: 'home', href: '#/', icon: 'home', text: ['Home', 'Start'] },
   { key: 'partijen', href: '#/partijen', icon: 'games', text: ['Games', 'Partijen'] },
-  { key: 'puzzels', href: '#/puzzels/fouten', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzels/fouten', ['My mistakes', 'Mijn fouten']], ['#/puzzels/lichess', ['At your level', 'Op jouw niveau']]] },
-  { key: 'training', href: '#/training/openingen', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/openingen', ['Openings', 'Openingen']], ['#/training/middenspel', ['Middlegame', 'Middenspel']], ['#/training/eindspel', ['Endgame', 'Eindspel']]] },
+  { key: 'puzzels', href: '#/puzzels/fouten', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzels/fouten', ['My mistakes', 'Mijn fouten'], 'mistakes'], ['#/puzzels/lichess', ['At your level', 'Op jouw niveau'], 'level']] },
+  { key: 'training', href: '#/training/openingen', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/openingen', ['Openings', 'Openingen'], 'openings'], ['#/training/middenspel', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/eindspel', ['Endgame', 'Eindspel'], 'endgame']] },
   { key: 'insights', href: '#/insights', icon: 'insights', text: ['Insights', 'Inzichten'] },
 ]
 
@@ -38,6 +39,7 @@ export function App() {
   // Wachten op de instellingen, zodat de site niet eerst in de verkeerde taal verschijnt.
   if (!settings) return null
   setLang(settings.language)
+  setJokes(settings.jokes)
   const [page, a = '', b] = route
   const section = !page ? 'home' : page === 'partij' ? 'partijen' : page
   const here = `#/${page}/${a}`
@@ -50,7 +52,7 @@ export function App() {
           {MENU.map((m) => (
             <div key={m.key} className="menu-group">
               <a className="menu-item" href={m.href} aria-current={section === m.key ? (m.sub ? 'true' : 'page') : undefined}><Icon name={m.icon} /><span>{tr(m.text)}</span></a>
-              {m.sub && <div className="submenu">{m.sub.map(([href, text]) => <a key={href} href={href} aria-current={here === href ? 'page' : undefined}>{tr(text)}</a>)}</div>}
+              {m.sub && <div className="submenu">{m.sub.map(([href, text, icon]) => <a key={href} href={href} aria-current={here === href ? 'page' : undefined}><Icon name={icon} /><span>{tr(text)}</span></a>)}</div>}
             </div>
           ))}
         </nav>

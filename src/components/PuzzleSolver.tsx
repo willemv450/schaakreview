@@ -2,42 +2,54 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Chess } from 'chess.js'
 import type { PositionEval } from '../lib/analysis'
 import { judge, type Puzzle, type Verdict } from '../lib/puzzles'
-import { compareMistake, engineNote, evalText, goodReason, solutionSteps, wrongReason, type Step } from '../lib/coach'
+import { compareMistake, engineNote, evalText, goodReason, solutionSteps, wrongReason, type Shape, type Step } from '../lib/coach'
 import { browseTo, canMove, keyTarget } from '../lib/browse'
 import { evaluateMany } from '../lib/engine'
 import { prettySan } from '../lib/explain'
+import { hintButton, hintMarks, hintWords, ideaName, nextHint, puzzleIdea, type HintStep } from '../lib/hints'
 import { t, tr } from '../lib/i18n'
 import { applyUci, sanOf } from '../lib/review'
 import { play as playSound, playMove } from '../lib/sound'
+import { MOOD, saying, type Mood, type Moment } from '../lib/tyrone'
 import { Board } from './Board'
 import { Badge, labelName } from './labels'
+import { Coach, type Tone } from './Tyrone'
 
 type Phase = 'solve' | 'checking' | 'wrong' | 'reply' | 'done'
 interface Props { puzzle: Puzzle; onResult: (solved: boolean) => void; onNext: () => void; children?: ReactNode }
 interface Spot { fen: string; last?: string }
-interface Wrong { spot: Spot; text: string }
-interface Compared { label: string; text: string }
+/** Uitleg bij een goede zet. `at` is de stelling waar de pijlen bij horen. */
+interface Good { idea: string | null; text: string; note?: string; marks: Shape[]; at: number; moment: Moment }
+interface Wrong { spot: Spot; text: string; marks: Shape[]; moment: Moment }
+interface Compared { label: string; text: string; note?: string; marks: Shape[] }
 type Final = { kind: 'steps'; steps: Step[] } | { kind: 'compare'; better?: Compared; played?: Compared; error?: string }
+interface Speech { mood: Mood; title?: string; tag?: string | null; text?: string; note?: string; joke?: string | null; tone?: Tone; marks: Shape[] }
 
 const loading = () => t('Loading the explanation…', 'Uitleg laden…')
 const failed = () => t('The explanation could not be loaded.', 'De uitleg kon niet worden geladen.')
+const stockfish = (score: string) => t(`Stockfish, from your side: ${score}`, `Stockfish, vanuit jou gezien: ${score}`)
 const ARROW = { first: '⏮', previous: '◀', next: '▶', last: '⏭' }
 
 /**
  * Een puzzel telt als opgelost als alle zetten zonder fout of getoonde oplossing zijn gevonden.
- * Uitleg komt na het oordeel en blokkeert de bediening niet. Terugbladeren verandert niets aan de puzzel.
+ * Een hint telt niet mee, ook niet de laatste stap. Uitleg komt na het oordeel en blokkeert de bediening niet.
  */
 export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
   const side = useMemo(() => new Chess(puzzle.fen).turn(), [puzzle])
+  const offset = puzzle.before ? 1 : 0
   const [history, setHistory] = useState<Spot[]>(() => [...(puzzle.before ? [{ fen: puzzle.before }] : []), { fen: puzzle.fen, last: puzzle.lastMove }])
   const [step, setStep] = useState(0)
   const [phase, setPhase] = useState<Phase>('solve')
-  const [hint, setHint] = useState(false)
+  const [hint, setHint] = useState<HintStep>(0)
   const [message, setMessage] = useState('')
-  const [why, setWhy] = useState('')
+  const [good, setGood] = useState<Good | null>(null)
   const [wrong, setWrong] = useState<Wrong | null>(null)
+  const [tries, setTries] = useState(0)
   const [final, setFinal] = useState<Final | null>(null)
   const [view, setView] = useState<number | null>(null)
+  /** Na de oplossing: de uitleg volgt de stap waar het bord staat. */
+  const [explaining, setExplaining] = useState(false)
+  const [focus, setFocus] = useState<'better' | 'played' | null>(null)
   const [clean, setClean] = useState(true)
   const [revision, setRevision] = useState(0)
   const reported = useRef(false)
@@ -52,15 +64,21 @@ export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
   }, [])
 
   const current = history.at(-1)!
-  const spots = wrong ? [...history, wrong.spot] : history
+  // Na de oplossing blader je door de oplossing zelf, zodat elke stap bij een stelling hoort.
+  const solutionSpots = useMemo(() => (final?.kind === 'steps'
+    ? [...history.slice(0, offset + 1), ...final.steps.map((s) => ({ fen: applyUci(s.fen, s.uci).after, last: s.uci }))] : null), [final, history, offset])
+  const spots = phase === 'done' && solutionSpots ? solutionSpots : wrong ? [...history, wrong.spot] : history
   const live = view === null
   const at = view ?? spots.length - 1
   const shown = spots[at]
-  const go = useCallback((i: number) => setView(browseTo(i, spots.length)), [spots.length])
+  const go = useCallback((i: number) => {
+    setView(browseTo(i, spots.length))
+    if (phase === 'done') setExplaining(true)
+  }, [spots.length, phase])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, select, textarea') || e.ctrlKey || e.altKey || e.metaKey) return
+      if ((e.target instanceof Element && e.target.closest('input, select, textarea')) || e.ctrlKey || e.altKey || e.metaKey) return
       const target = keyTarget(e.key, at, spots.length)
       if (target !== undefined) { e.preventDefault(); go(target) }
     }
@@ -97,8 +115,8 @@ export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
     attempt.current++
     setPhase('checking')
     playMove(sanOf(fen, uci))
-    setHint(false)
-    setWhy('')
+    setHint(0)
+    setGood(null)
     let verdict: Verdict
     try {
       verdict = await judge(puzzle, fen, expected, uci)
@@ -112,23 +130,27 @@ export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
       playSound('wrong', 0.1)
       setClean(false)
       report(false)
+      setTries((n) => n + 1)
       setMessage(uci === puzzle.mistake?.played ? t('That is what you played in the game too.', 'Dat speelde je in de partij ook.') : t('That is not the best move.', 'Dat is niet de beste zet.'))
-      setWrong({ spot: { fen: after, last: uci }, text: loading() })
+      setWrong({ spot: { fen: after, last: uci }, text: loading(), marks: [], moment: 'wrong' })
       setPhase('wrong')
       later([fen, after], ([before, afterEval]) => {
         const r = wrongReason(fen, uci, afterEval, before)
         if (r.reply) playMove(sanOf(after, r.reply.uci))
-        setWrong({ spot: r.reply ? { fen: r.reply.fen, last: r.reply.uci } : { fen: after, last: uci }, text: r.text })
+        setWrong({ spot: r.reply ? { fen: r.reply.fen, last: r.reply.uci } : { fen: after, last: uci }, text: r.text, marks: r.marks ?? [],
+          moment: r.queen ? 'queenLost' : r.mate ? 'blunder' : 'wrong' })
       }, () => setWrong((w) => w && { ...w, text: failed() }))
       return
     }
     const reply = verdict === 'correct' ? puzzle.solution[step + 1] : undefined
+    const index = history.length
     setHistory((h) => [...h, { fen: after, last: uci }])
     if (!puzzle.mistake && verdict === 'correct') {
       const r = goodReason(fen, puzzle.solution.slice(step))
-      setWhy([r.what, r.outcome].filter(Boolean).join(' '))
+      const text = [r.what, r.outcome].filter(Boolean).join(' ')
+      setGood({ idea: ideaName(r.kind, r.mateIn), text, marks: r.marks ?? [], at: index, moment: r.kind === 'mate' ? 'mate' : 'good' })
       // Zonder duidelijke winst: alleen het oordeel van Stockfish, zodat de rest van de oplossing geheim blijft.
-      if (!r.outcome && reply) later([after], ([e]) => setWhy((w) => `${w} ${t(`Stockfish, from your side: ${evalText(e.score, side)}.`, `Stockfish, vanuit jou gezien: ${evalText(e.score, side)}.`)}`.trim()), () => {})
+      if (!r.outcome && reply) later([after], ([e]) => setGood((g) => g && { ...g, note: stockfish(evalText(e.score, side)) }), () => {})
     }
     if (!reply || new Chess(after).isGameOver()) {
       setMessage(verdict === 'also-good' ? t(`Well found! The engine chose ${prettySan(sanOf(fen, expected))}, but your move is almost as strong.`, `Goed gevonden! De engine koos ${prettySan(sanOf(fen, expected))}, maar jouw zet is bijna even sterk.`) : clean ? t('Solved!', 'Opgelost!') : t('Found it!', 'Gevonden!'))
@@ -158,7 +180,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
       setFinal({ kind: 'compare' })
       later([puzzle.fen, applyUci(puzzle.fen, best).after, applyUci(puzzle.fen, played).after], ([before, afterBest, afterPlayed]) => {
         const c = compareMistake(puzzle.fen, best, played, { before, afterBest, afterPlayed })
-        setFinal({ kind: 'compare', better: c.better, played: c.played })
+        setFinal({ kind: 'compare', better: { ...c.better, note: c.better.note && stockfish(c.better.note) }, played: c.played })
       }, () => setFinal({ kind: 'compare', error: failed() }))
       return
     }
@@ -177,10 +199,10 @@ export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
     attempt.current++
     report(false)
     setClean(false)
-    setHint(false)
+    setHint(0)
     setWrong(null)
     setView(null)
-    setWhy('')
+    setGood(null)
     const rest: Spot[] = []
     let { fen } = current
     const sans: string[] = []
@@ -197,40 +219,69 @@ export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
     finish()
   }
 
-  const tone = phase === 'done' && clean ? 'ok' : phase === 'wrong' ? 'bad' : ''
+  const steps = final?.kind === 'steps' ? final.steps : null
+  const stepAt = steps && phase === 'done' ? at - offset - 1 : -1
+  const onStep = stepAt >= 0 && stepAt < (steps?.length ?? 0) && (explaining || !live)
+  const compared = final?.kind === 'compare' && focus && at === offset ? final[focus] : undefined
+
+  /** Wat Tyrone nu zegt, en wat er op het bord bij hoort. */
+  function speech(): Speech {
+    if (phase === 'done') {
+      if (onStep) {
+        const s = steps![stepAt]
+        return { mood: s.mine ? 'happy' : 'thinking', title: s.label, tag: s.mine ? ideaName(s.kind, s.mateIn) : null, text: s.text ?? loading(), marks: s.marks }
+      }
+      if (compared) return { mood: focus === 'better' ? 'happy' : 'upset', title: `${focus === 'better' ? t('Better', 'Beter') : t('In the game', 'In de partij')}: ${compared.label}`, text: compared.text, note: compared.note, marks: compared.marks }
+      if (!live) return { mood: 'thinking', title: t('The starting position', 'De beginstelling'), text: t('Use the arrows or tap a step to see each move explained.', 'Gebruik de pijltjes of tik op een stap voor de uitleg per zet.'), marks: [] }
+      const tag = puzzleIdea(puzzle.themes) ?? good?.idea ?? null
+      const text = good?.text || (puzzle.mistake ? t('Tap the better move or your own move below to see it on the board.', 'Tik hieronder op de betere zet of op je eigen zet om hem op het bord te zien.')
+        : t('Tap a step below to see each move explained.', 'Tik hieronder op een stap voor de uitleg per zet.'))
+      return { mood: clean ? 'happy' : 'thinking', title: message, tag, text, note: good?.note, tone: clean ? 'ok' : '',
+        joke: clean ? saying(good?.moment === 'mate' ? 'mate' : 'solved', puzzle.id) : null, marks: good && at === good.at ? good.marks : [] }
+    }
+    if (!live) return { mood: 'thinking', title: t('You are looking at an earlier position.', 'Je bekijkt een eerdere stelling.'), text: t('Go forward to continue.', 'Ga vooruit om verder te spelen.'), marks: [] }
+    if (phase === 'wrong' && wrong) return { mood: MOOD[wrong.moment], title: message, text: wrong.text, tone: 'bad', joke: wrong.text === loading() ? null : saying(wrong.moment, `${puzzle.id}:${tries}`), marks: wrong.marks }
+    if (phase === 'checking') return { mood: 'thinking', title: puzzle.mistake ? t('Checking…', 'Even nakijken…') : t('Let’s see…', 'Eens kijken…'), marks: [] }
+    if (hint > 0) return { mood: 'thinking', title: t('Hint', 'Hint'), text: hintWords(current.fen, puzzle.solution.slice(step), puzzle.themes), joke: hint === 1 ? saying('hint', `${puzzle.id}:${step}`) : null, marks: hintMarks(hint, expected) }
+    if (good) return { mood: 'happy', title: message, tag: good.idea, text: good.text, note: good.note, tone: 'ok', joke: saying(good.moment, `${puzzle.id}:${good.at}`), marks: at === good.at ? good.marks : [] }
+    return { mood: 'thinking', title: message || (puzzle.mistake ? t('What was better?', 'Wat was beter?') : t('Find the best move.', 'Zoek de beste zet.')), marks: [] }
+  }
+  const say = speech()
+
   const arrow = (icon: keyof typeof ARROW, label: string, target: number, disabled: boolean) =>
     <button onClick={() => go(target)} disabled={disabled} aria-label={label}>{ARROW[icon]}{'︎'}</button>
   return (
     <div className="review">
       <section className="board-side">
-        <Board fen={shown.fen} orientation={side} lastMove={shown.last} revision={revision} hint={hint && live ? expected?.slice(0, 2) : undefined}
+        <Board fen={shown.fen} orientation={side} lastMove={shown.last} revision={revision} shapes={say.marks}
           onMove={canMove(view, phase) ? play : undefined} />
         <div className="controls puzzle-nav">
           {arrow('first', t('To the start', 'Naar het begin'), 0, at === 0)}
           {arrow('previous', t('Previous position', 'Vorige stelling'), at - 1, at === 0)}
           {arrow('next', t('Next position', 'Volgende stelling'), at + 1, live)}
-          {arrow('last', t('Back to the puzzle', 'Terug naar de puzzel'), spots.length - 1, live)}
+          {arrow('last', phase === 'done' ? t('To the end', 'Naar het einde') : t('Back to the puzzle', 'Terug naar de puzzel'), spots.length - 1, live)}
         </div>
       </section>
       <section className="panel">
-        <div className={`comment ${tone}`} aria-live="polite">
+        <div className="puzzle-talk">
           <p className="verdict-line"><i className={`side ${side}`} /> <b>{side === 'w' ? t('You play White', 'Jij speelt wit') : t('You play Black', 'Jij speelt zwart')}</b></p>
           {puzzle.mistake && <p className="verdict-line"><Badge label={puzzle.mistake.label} /> {t('Here you played', 'Hier speelde je')} {prettySan(sanOf(puzzle.fen, puzzle.mistake.played))} ({labelName(puzzle.mistake.label).toLowerCase()}).</p>}
-          {!live && <p className="browsing">{t('You are looking at an earlier position. Go forward to continue.', 'Je bekijkt een eerdere stelling. Ga vooruit om verder te spelen.')}</p>}
-          <p><b>{phase === 'checking' && puzzle.mistake ? t('Checking…', 'Even nakijken…') : message || (puzzle.mistake ? t('What was better?', 'Wat was beter?') : t('Find the best move.', 'Zoek de beste zet.'))}</b></p>
-          {wrong && <p className="why">{wrong.text}</p>}
-          {!wrong && why && phase !== 'done' && <p className="why">{why}</p>}
+          <Coach mood={say.mood} title={say.title} tag={say.tag} note={say.note} joke={say.joke} tone={say.tone}>{say.text && <p>{say.text}</p>}</Coach>
           <div className="actions">
             {phase === 'done' ? <button className="primary" autoFocus onClick={onNext}>{t('Next puzzle', 'Volgende puzzel')}</button>
               : phase === 'wrong' ? <>
                 <button className="primary" autoFocus onClick={retry}>{t('Try again', 'Probeer opnieuw')}</button>
                 <button onClick={reveal}>{t('Show solution', 'Toon oplossing')}</button>
               </> : <>
-                <button onClick={() => setHint(true)} disabled={phase !== 'solve' || hint || !live}>{t('Hint', 'Hint')}</button>
+                <button className="hint-button" onClick={() => setHint(nextHint(hint))} disabled={phase !== 'solve' || hint === 3 || !live}>
+                  {hintButton(hint)}{hint > 0 && <small> {hint}/3</small>}
+                </button>
                 <button onClick={reveal} disabled={phase !== 'solve'}>{t('Show solution', 'Toon oplossing')}</button>
               </>}
           </div>
-          {phase === 'done' && final && <Explanation final={final} />}
+          {phase === 'done' && final && <Explanation final={final} active={onStep ? stepAt : null} focus={compared ? focus : null}
+            onStep={(i) => { setFocus(null); setExplaining(true); go(offset + 1 + i) }}
+            onCompare={(f) => { setFocus(f); go(offset) }} />}
           {phase === 'done' && <p className="muted">{puzzle.rating && `${t('Puzzle rating', 'Puzzelrating')} ${puzzle.rating}. `}<a href={puzzle.source.href} {...(puzzle.source.external ? { target: '_blank', rel: 'noreferrer' } : {})}>{tr(puzzle.source.text)}</a></p>}
         </div>
         {children}
@@ -239,11 +290,18 @@ export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
   )
 }
 
-function Explanation({ final }: { final: Final }) {
+/** De oplossing als knoppen: een klik zet het bord op die stap en Tyrone legt hem uit. */
+function Explanation({ final, active, focus, onStep, onCompare }: { final: Final; active: number | null; focus: 'better' | 'played' | null; onStep: (i: number) => void; onCompare: (f: 'better' | 'played') => void }) {
   if (final.kind === 'steps') return (
     <div className="solution">
       <h3>{t('The solution, move by move', 'De oplossing, zet voor zet')}</h3>
-      <ol>{final.steps.map((s, i) => <li key={i} className={s.mine ? 'mine' : 'theirs'}><b>{s.label}</b> <span>{s.text ?? loading()}</span></li>)}</ol>
+      <ol>{final.steps.map((s, i) => (
+        <li key={i} className={s.mine ? 'mine' : 'theirs'}>
+          <button aria-current={active === i ? 'step' : undefined} onClick={() => onStep(i)}>
+            <b>{s.label}</b> <span>{s.mine ? ideaName(s.kind, s.mateIn) ?? t('See why', 'Bekijk waarom') : s.text}</span>
+          </button>
+        </li>
+      ))}</ol>
     </div>
   )
   if (final.error) return <p className="why">{final.error}</p>
@@ -251,8 +309,8 @@ function Explanation({ final }: { final: Final }) {
     <div className="solution">
       <h3>{t('Your move compared', 'Jouw zet vergeleken')}</h3>
       <ol>
-        <li className="mine"><b>{t('Better', 'Beter')}: {final.better?.label}</b> <span>{final.better?.text ?? loading()}</span></li>
-        <li className="theirs"><b>{t('In the game', 'In de partij')}: {final.played?.label}</b> <span>{final.played?.text ?? loading()}</span></li>
+        <li className="mine"><button aria-current={focus === 'better' ? 'step' : undefined} disabled={!final.better} onClick={() => onCompare('better')}><b>{t('Better', 'Beter')}: {final.better?.label ?? '…'}</b> <span>{final.better ? t('See why', 'Bekijk waarom') : loading()}</span></button></li>
+        <li className="theirs"><button aria-current={focus === 'played' ? 'step' : undefined} disabled={!final.played} onClick={() => onCompare('played')}><b>{t('In the game', 'In de partij')}: {final.played?.label ?? '…'}</b> <span>{final.played ? t('See what went wrong', 'Bekijk wat er misging') : loading()}</span></button></li>
       </ol>
     </div>
   )

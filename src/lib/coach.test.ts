@@ -39,7 +39,7 @@ describe('uitleg bij een goede zet', () => {
   })
   it('herhaalt een simpele slagzet niet', () => {
     const r = goodReason('4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1', ['d1d5'])
-    expect(r).toEqual({ what: 'You win the queen on d5.', outcome: null })
+    expect([r.what, r.outcome]).toEqual(['You win the queen on d5.', null])
   })
   it('ziet een lijn die opengaat', () => {
     // Pd5 haalt het paard weg: de dame op d2 valt nu de dame op a5 aan.
@@ -50,7 +50,10 @@ describe('uitleg bij een goede zet', () => {
     expect(goodReason('5rk1/8/8/8/8/B7/8/q3K3 w - - 0 1', ['e1e2']).what).not.toContain('opens a line')
   })
   it('zegt niets als er geen duidelijke reden is', () => {
-    expect(goodReason('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', ['e2e4'])).toEqual({ what: null, outcome: null })
+    const r = goodReason('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', ['e2e4'])
+    expect([r.what, r.outcome]).toEqual([null, null])
+    // Ook zonder reden staat de zet zelf als pijl op het bord.
+    expect(r.marks).toEqual([{ from: 'e2', to: 'e4', color: 'green' }])
   })
   it('geeft de hele oplossing met uitleg per zet, ook in het Nederlands', () => {
     setLang('nl')
@@ -103,8 +106,11 @@ describe('eigen fout vergelijken', () => {
     const fen = '3rk3/8/8/8/8/8/8/3QK3 w - - 0 1'
     const c = compareMistake(fen, 'd1d8', 'd1d4', { before: cp(850), afterBest: cp(900, ['e8d8']), afterPlayed: cp(-850, ['d8d4', 'e1e2']) })
     expect(c.better.label).toBe('1. ♛︎xd8+')
-    expect(c.better.text).toContain('Stockfish, from your side: +9.0')
+    expect(c.better.note).toBe('+9.0')
+    expect(c.better.marks[0]).toEqual({ from: 'd1', to: 'd8', color: 'green' })
     expect(c.played.text).toContain('wins a queen')
+    expect(c.played.queen).toBe(true)
+    expect(c.played.marks[0]).toEqual({ from: 'd8', to: 'd4', color: 'red' })
   })
 })
 
