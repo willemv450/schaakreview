@@ -1,0 +1,138 @@
+import type { Color, Label } from './analysis'
+import { colorOf, resultOf, sides, type Game } from './chesscom'
+import { OPENINGS } from './openings'
+import type { Summary } from './store'
+
+/** Inzichten uit je bewaarde partijen. Alles wordt hier berekend; de pagina zet het alleen in woorden. */
+
+/** Een sterk of zwak punt noemen we pas vanaf zoveel partijen. */
+export const MIN_GAMES = 10
+/** Binnen zoveel ratingpunten is een tegenstander even sterk. */
+export const EQUAL_BAND = 25
+
+export interface Tally { games: number; win: number; draw: number; loss: number; /** 0-100: winst telt 1, remise een half. */ score: number }
+export type Verdict = 'strong' | 'weak' | null
+
+const UNKNOWN = 'Onbekende opening'
+
+export function tally(games: Game[], username: string): Tally {
+  const t = { games: games.length, win: 0, draw: 0, loss: 0, score: 0 }
+  for (const g of games) t[resultOf(sides(g, username).me)]++
+  t.score = t.games ? Math.round(((t.win + t.draw / 2) / t.games) * 100) : 0
+  return t
+}
+
+/** Sterk of zwak ten opzichte van je gemiddelde; alleen met genoeg partijen en minstens 10 punten verschil. */
+export function verdict(part: Tally, overall: Tally): Verdict {
+  if (part.games < MIN_GAMES || overall.games < MIN_GAMES) return null
+  return part.score - overall.score >= 10 ? 'strong' : overall.score - part.score >= 10 ? 'weak' : null
+}
+
+export type Strength = 'lower' | 'equal' | 'higher'
+export const strengthOf = (g: Game, username: string): Strength => {
+  const { me, them } = sides(g, username)
+  const d = them.rating - me.rating
+  return d < -EQUAL_BAND ? 'lower' : d > EQUAL_BAND ? 'higher' : 'equal'
+}
+
+export interface OpeningRow { name: string; color: Color; tally: Tally; training?: string }
+export type LossReason = 'checkmated' | 'resigned' | 'timeout' | 'abandoned' | 'other'
+export interface Reviewed { games: number; accuracy: number | null; perGame: Record<'inaccuracy' | 'mistake' | 'blunder' | 'miss', number> }
+
+export type Pattern =
+  | { kind: 'time'; losses: number; count: number }
+  | { kind: 'mated'; losses: number; count: number }
+  | { kind: 'opening'; name: string; color: Color; tally: Tally; training?: string }
+  | { kind: 'color'; color: Color; tally: Tally; other: Tally }
+  | { kind: 'lower'; tally: Tally }
+  | { kind: 'blunders'; games: number; perGame: number }
+
+export interface Insights {
+  overall: Tally
+  byColor: Record<Color, Tally>
+  byStrength: Record<Strength, Tally & { opponent: number | null }>
+  openings: Record<Color, OpeningRow[]>
+  losses: { total: number; reasons: Record<LossReason, number> }
+  reviewed: Reviewed
+  patterns: Pattern[]
+}
+
+/** De training die bij een chess.com-opening hoort, voor jouw kleur. */
+export const trainingFor = (name: string, color: Color) => OPENINGS.find((o) => o.side === color && o.match.test(name))?.id
+
+export function insights(games: Game[], summaries: Record<string, Summary>, username: string): Insights {
+  const overall = tally(games, username)
+  const mine = (c: Color) => games.filter((g) => colorOf(g, username) === c)
+  const byColor = { w: tally(mine('w'), username), b: tally(mine('b'), username) }
+
+  const byStrength = {} as Insights['byStrength']
+  for (const s of ['lower', 'equal', 'higher'] as Strength[]) {
+    const list = games.filter((g) => strengthOf(g, username) === s)
+    const opponent = list.length ? Math.round(list.reduce((n, g) => n + sides(g, username).them.rating, 0) / list.length) : null
+    byStrength[s] = { ...tally(list, username), opponent }
+  }
+
+  const openings = { w: [], b: [] } as Record<Color, OpeningRow[]>
+  for (const c of ['w', 'b'] as Color[]) {
+    const groups = new Map<string, Game[]>()
+    for (const g of mine(c)) if (g.opening && g.opening !== UNKNOWN) groups.set(g.opening, [...(groups.get(g.opening) ?? []), g])
+    openings[c] = [...groups].map(([name, list]) => ({ name, color: c, tally: tally(list, username), training: trainingFor(name, c) }))
+      .sort((a, b) => b.tally.games - a.tally.games || a.name.localeCompare(b.name)).slice(0, 6)
+  }
+
+  const reasons: Record<LossReason, number> = { checkmated: 0, resigned: 0, timeout: 0, abandoned: 0, other: 0 }
+  const lost = games.filter((g) => resultOf(sides(g, username).me) === 'loss')
+  for (const g of lost) {
+    const r = sides(g, username).me.result
+    reasons[r in reasons && r !== 'other' ? (r as LossReason) : 'other']++
+  }
+
+  const done = games.filter((g) => summaries[g.id])
+  const acc = done.map((g) => summaries[g.id].accuracy[colorOf(g, username)]).filter((a): a is number => a != null)
+  const per = (l: Label) => (done.length ? done.reduce((n, g) => n + summaries[g.id].counts[colorOf(g, username)][l], 0) / done.length : 0)
+  const reviewed: Reviewed = {
+    games: done.length,
+    accuracy: acc.length ? acc.reduce((a, b) => a + b, 0) / acc.length : null,
+    perGame: { inaccuracy: per('inaccuracy'), mistake: per('mistake'), blunder: per('blunder'), miss: per('miss') },
+  }
+
+  const result: Insights = { overall, byColor, byStrength, openings, losses: { total: lost.length, reasons }, reviewed, patterns: [] }
+  result.patterns = patterns(result)
+  return result
+}
+
+/**
+ * Hooguit drie concrete patronen, belangrijkste eerst. Elk berust op minstens 10 partijen.
+ * Gewicht: ongeveer hoeveel partijpunten het patroon je kost, zodat patronen onderling te vergelijken zijn.
+ */
+export function patterns(i: Omit<Insights, 'patterns'>): Pattern[] {
+  const found: { weight: number; p: Pattern }[] = []
+  const { total, reasons } = i.losses
+  if (total >= MIN_GAMES) {
+    if (reasons.timeout / total >= 0.3) found.push({ weight: reasons.timeout / 2, p: { kind: 'time', losses: total, count: reasons.timeout } })
+    if (reasons.checkmated / total >= 0.3) found.push({ weight: reasons.checkmated / 2, p: { kind: 'mated', losses: total, count: reasons.checkmated } })
+  }
+  const weakest = [...i.openings.w, ...i.openings.b].filter((o) => verdict(o.tally, i.overall) === 'weak').sort((a, b) => a.tally.score - b.tally.score)[0]
+  if (weakest) found.push({ weight: (weakest.tally.games * (i.overall.score - weakest.tally.score)) / 100, p: { kind: 'opening', name: weakest.name, color: weakest.color, tally: weakest.tally, training: weakest.training } })
+  for (const c of ['w', 'b'] as Color[]) {
+    const other = i.byColor[c === 'w' ? 'b' : 'w']
+    if (i.byColor[c].games >= MIN_GAMES && other.games >= MIN_GAMES && other.score - i.byColor[c].score >= 10)
+      found.push({ weight: (i.byColor[c].games * (other.score - i.byColor[c].score)) / 200, p: { kind: 'color', color: c, tally: i.byColor[c], other } })
+  }
+  const lower = i.byStrength.lower
+  if (lower.games >= MIN_GAMES && lower.score < 50) found.push({ weight: (lower.games * (50 - lower.score)) / 100, p: { kind: 'lower', tally: lower } })
+  if (i.reviewed.games >= MIN_GAMES && i.reviewed.perGame.blunder >= 1) found.push({ weight: (i.reviewed.games * Math.min(i.reviewed.perGame.blunder, 3)) / 6, p: { kind: 'blunders', games: i.reviewed.games, perGame: i.reviewed.perGame.blunder } })
+  return found.sort((a, b) => b.weight - a.weight).slice(0, 3).map((f) => f.p)
+}
+
+export type Period = '30d' | '90d' | '1y' | 'all'
+const DAY = 86_400_000
+export const PERIOD_DAYS: Record<Period, number> = { '30d': 30, '90d': 90, '1y': 365, all: Infinity }
+export const periodStart = (p: Period, now = Date.now()) => (p === 'all' ? 0 : now - PERIOD_DAYS[p] * DAY)
+
+/** Speeltempo's met minstens twee rated partijen, meest gespeeld eerst. */
+export function ratedTimeClasses(games: Game[]): string[] {
+  const n = new Map<string, number>()
+  for (const g of games) if (g.rated) n.set(g.timeClass, (n.get(g.timeClass) ?? 0) + 1)
+  return [...n].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).map(([tc]) => tc)
+}

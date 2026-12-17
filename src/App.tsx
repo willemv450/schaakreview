@@ -70,7 +70,7 @@ export function App() {
           : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />
           : page === 'instellingen' ? <SettingsPage settings={settings} onChange={change} />
           : page === 'partijen' ? <GamesPage settings={settings} />
-          : page === 'insights' ? <InsightsPage />
+          : page === 'insights' ? <InsightsPage settings={settings} />
           : <HomePage settings={settings} />}
       </main>
     </div>
