@@ -5,6 +5,7 @@ import type { DrawShape } from 'chessground/draw'
 import type { Key } from 'chessground/types'
 import { useEffect, useRef, useState } from 'react'
 import type { Color, Label } from '../lib/analysis'
+import { t, tr, type Text } from '../lib/i18n'
 import { LABEL_INFO } from './labels'
 
 interface Props {
@@ -22,7 +23,7 @@ interface Props {
 
 const split = (uci?: string) => (uci ? ([uci.slice(0, 2), uci.slice(2, 4)] as Key[]) : undefined)
 const GLYPH: Partial<Record<PieceSymbol, string>> = { q: '♛', r: '♜', b: '♝', n: '♞' }
-const NAME: Partial<Record<PieceSymbol, string>> = { q: 'Dame', r: 'Toren', b: 'Loper', n: 'Paard' }
+const NAME: Partial<Record<PieceSymbol, Text>> = { q: ['Queen', 'Dame'], r: ['Rook', 'Toren'], b: ['Bishop', 'Loper'], n: ['Knight', 'Paard'] }
 
 export function Board({ fen, orientation, lastMove, arrow, hint, badge, onMove, revision }: Props) {
   const host = useRef<HTMLDivElement>(null)
@@ -80,9 +81,9 @@ export function Board({ fen, orientation, lastMove, arrow, hint, badge, onMove, 
     <div className="board">
       <div ref={host} className="cg-host" />
       {promotion && (
-        <div className="promotion" role="dialog" aria-label="Kies een stuk">
+        <div className="promotion" role="dialog" aria-label={t('Choose a piece', 'Kies een stuk')}>
           {(['q', 'r', 'b', 'n'] as const).map((p) => (
-            <button key={p} autoFocus={p === 'q'} aria-label={NAME[p]} onClick={() => { const u = promotion + p; setPromotion(null); onMove?.(u) }}>{GLYPH[p]}{'︎'}</button>
+            <button key={p} autoFocus={p === 'q'} aria-label={tr(NAME[p]!)} onClick={() => { const u = promotion + p; setPromotion(null); onMove?.(u) }}>{GLYPH[p]}{'︎'}</button>
           ))}
         </div>
       )}

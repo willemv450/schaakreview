@@ -1,5 +1,6 @@
 import { get, set } from 'idb-keyval'
 import type { Color } from './analysis'
+import { t, tr, type Text } from './i18n'
 
 export interface Player { name: string; rating: number; result: string }
 export interface Game {
@@ -10,23 +11,28 @@ export interface Game {
 }
 export type Result = 'win' | 'loss' | 'draw'
 
-const DRAWS: Record<string, string> = {
-  agreed: 'remise afgesproken', repetition: 'zetherhaling', stalemate: 'pat', insufficient: 'te weinig materiaal',
-  '50move': '50-zettenregel', timevsinsufficient: 'tijd op, te weinig materiaal',
+const DRAWS: Record<string, Text> = {
+  agreed: ['agreed', 'remise afgesproken'], repetition: ['repetition', 'zetherhaling'], stalemate: ['stalemate', 'pat'], insufficient: ['insufficient material', 'te weinig materiaal'],
+  '50move': ['50-move rule', '50-zettenregel'], timevsinsufficient: ['timeout, insufficient material', 'tijd op, te weinig materiaal'],
 }
-const LOSSES: Record<string, string> = { checkmated: 'schaakmat', resigned: 'opgegeven', timeout: 'tijd op', abandoned: 'verlaten', lose: '' }
+const LOSSES: Record<string, Text> = { checkmated: ['checkmate', 'schaakmat'], resigned: ['resigned', 'opgegeven'], timeout: ['timeout', 'tijd op'], abandoned: ['abandoned', 'verlaten'], lose: ['', ''] }
 
 export const colorOf = (g: Game, username: string): Color => (g.black.name.toLowerCase() === username.toLowerCase() ? 'b' : 'w')
 export const sides = (g: Game, username: string) => (colorOf(g, username) === 'w' ? { me: g.white, them: g.black } : { me: g.black, them: g.white })
 export const resultOf = (p: Player): Result => (p.result === 'win' ? 'win' : p.result in DRAWS ? 'draw' : 'loss')
 export function endReason(g: Game): string {
   const r = g.white.result === 'win' ? g.black.result : g.white.result
-  return DRAWS[r] ?? LOSSES[r] ?? ''
+  const text = DRAWS[r] ?? LOSSES[r]
+  return text ? tr(text) : ''
 }
+
+/** Oude partijen zijn bewaard met deze Nederlandse naam; die wordt bij het tonen vertaald. */
+const UNKNOWN = 'Onbekende opening'
+export const openingOf = (g: Game) => (g.opening === UNKNOWN ? t('Unknown opening', UNKNOWN) : g.opening)
 
 export function openingName(url?: string): string {
   const slug = decodeURIComponent(url?.split('/openings/')[1] ?? '')
-  return slug.replace(/-?\d+\..*$/, '').replace(/-/g, ' ').replace(/\.\.\.$/, '').trim() || 'Onbekende opening'
+  return slug.replace(/-?\d+\..*$/, '').replace(/-/g, ' ').replace(/\.\.\.$/, '').trim() || UNKNOWN
 }
 
 /** Bedenktijd na elke halve zet, zoals "9:38". */
@@ -49,8 +55,8 @@ const API = 'https://api.chess.com/pub/player/'
 
 async function getJson(url: string) {
   const r = await fetch(url)
-  if (r.status === 404) throw new Error('Deze speler bestaat niet op chess.com. Controleer de naam bij Instellingen.')
-  if (!r.ok) throw new Error(`chess.com gaf een foutmelding (${r.status}). Probeer het straks opnieuw.`)
+  if (r.status === 404) throw new Error(t('This player does not exist on chess.com. Check the name in Settings.', 'Deze speler bestaat niet op chess.com. Controleer de naam bij Instellingen.'))
+  if (!r.ok) throw new Error(t(`chess.com returned an error (${r.status}). Try again later.`, `chess.com gaf een foutmelding (${r.status}). Probeer het straks opnieuw.`))
   return r.json()
 }
 

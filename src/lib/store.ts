@@ -1,11 +1,12 @@
 import { entries, get, set, update } from 'idb-keyval'
 import type { Color, Label } from './analysis'
+import { t, type Lang } from './i18n'
 import type { GameReview } from './review'
 
 /** Alles staat in IndexedDB van deze browser. */
 export interface Mistake { ply: number; color: Color; fen: string; played: string; best: string; label: Label; loss: number }
 export interface Summary { createdAt: number; accuracy: GameReview['accuracy']; counts: GameReview['counts']; mistakes: Mistake[] }
-export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color }
+export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color; language: Lang }
 export interface PuzzleStats { rating: number; streak: number; bestStreak: number; solved: number; played: number; seen: string[] }
 export type MistakeProgress = Record<string, { tries: number; solvedAt?: number; lastAt: number }>
 
@@ -13,7 +14,7 @@ export type MistakeProgress = Record<string, { tries: number; solvedAt?: number;
 export type Progress = Record<string, number>
 
 // Een eigen standaardnaam kan in .env.local staan. Dat bestand blijft op deze computer.
-export const DEFAULT_SETTINGS: Settings = { username: import.meta.env.VITE_USERNAME ?? '', depth: 'normaal', sound: true, side: 'both' }
+export const DEFAULT_SETTINGS: Settings = { username: import.meta.env.VITE_USERNAME ?? '', depth: 'normaal', sound: true, side: 'both', language: 'en' }
 export const DEFAULT_STATS: PuzzleStats = { rating: 1000, streak: 0, bestStreak: 0, solved: 0, played: 0, seen: [] }
 
 export const getSettings = async () => ({ ...DEFAULT_SETTINGS, ...(await get<Settings>('settings')) })
@@ -50,7 +51,8 @@ export const recordProgress = (key: 'openingProgress' | 'endgameProgress', id: s
   update<Progress>(key, (old = {}) => ({ ...old, [id]: (old[id] ?? 0) + 1 }))
 
 const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress)$/
-const MERGED = ['summaries', 'mistakeProgress', 'openingProgress', 'endgameProgress']
+// Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
+const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress']
 
 export async function exportBackup(): Promise<string> {
   const data = Object.fromEntries((await entries()).filter(([k]) => BACKUP_KEY.test(String(k))))
@@ -62,12 +64,12 @@ const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 /** Controleert het bestand volledig voordat er iets wordt weggeschreven. */
 export function parseBackup(text: string): Record<string, object> {
   let file: unknown
-  try { file = JSON.parse(text) } catch { throw new Error('Dit bestand is geen leesbare back-up.') }
+  try { file = JSON.parse(text) } catch { throw new Error(t('This file is not a readable backup.', 'Dit bestand is geen leesbare back-up.')) }
   if (!isObject(file) || file.app !== 'schaaksite' || file.version !== 1 || !isObject(file.data))
-    throw new Error('Dit is geen back-up van de schaaksite.')
+    throw new Error(t('This is not a Chess Review backup.', 'Dit is geen back-up van Chess Review.'))
   const bad = Object.entries(file.data).find(([k, v]) =>
     !BACKUP_KEY.test(k) || !isObject(v) || (k.startsWith('review:') && (!Array.isArray(v.moves) || !isObject(v.accuracy) || !isObject(v.counts))))
-  if (bad) throw new Error('De back-up is beschadigd. Er is niets gewijzigd.')
+  if (bad) throw new Error(t('The backup is damaged. Nothing was changed.', 'De back-up is beschadigd. Er is niets gewijzigd.'))
   return file.data as Record<string, object>
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { clocks, colorOf, endReason, isFinal, openingName, parseGame, resultOf } from './chesscom'
+import { clocks, colorOf, endReason, isFinal, openingName, openingOf, parseGame, resultOf } from './chesscom'
+import { setLang } from './i18n'
 import { loadMoves, parseInfo } from './engine'
 import { readFileSync } from 'node:fs'
 import { OPENINGS } from './openings'
@@ -16,14 +17,23 @@ const raw = {
 describe('chess.com', () => {
   it('leest een partij', () => {
     const g = parseGame(raw)!
-    expect([g.id, g.opening, colorOf(g, 'IK'), resultOf(g.black), endReason(g)]).toEqual(['123', 'Caro Kann Defense Advance', 'b', 'loss', 'opgegeven'])
+    expect([g.id, g.opening, colorOf(g, 'IK'), resultOf(g.black), endReason(g)]).toEqual(['123', 'Caro Kann Defense Advance', 'b', 'loss', 'resigned'])
+    setLang('nl')
+    expect(endReason(g)).toBe('opgegeven')
+    setLang('en')
     expect(clocks(g.pgn)).toEqual(['15:08', '1:05:07'])
     expect(loadMoves(g.pgn).moves.map((m) => m.san)).toEqual(['e4', 'c6'])
   })
   it('slaat varianten over en kent remises', () => {
     expect(parseGame({ ...raw, rules: 'chess960' })).toBeNull()
     expect(resultOf({ name: '', rating: 0, result: 'timevsinsufficient' })).toBe('draw')
-    expect(openingName(undefined)).toBe('Onbekende opening')
+    // De opgeslagen naam blijft gelijk, zodat bewaarde partijen niet opnieuw hoeven; het tonen gebeurt in je eigen taal.
+    const unknown = { ...parseGame(raw)!, opening: openingName(undefined) }
+    expect(unknown.opening).toBe('Onbekende opening')
+    expect(openingOf(unknown)).toBe('Unknown opening')
+    setLang('nl')
+    expect(openingOf(unknown)).toBe('Onbekende opening')
+    setLang('en')
   })
   it('ververst alleen de lopende maand', () => {
     expect(isFinal('2026/12', Date.UTC(2026, 11, 16))).toBe(false)

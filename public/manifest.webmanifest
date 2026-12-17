@@ -1,7 +1,7 @@
 {
-  "name": "Schaakreview",
-  "short_name": "Schaakreview",
-  "lang": "nl",
+  "name": "Chess Review",
+  "short_name": "Chess Review",
+  "lang": "en",
   "id": "./",
   "start_url": "./",
   "scope": "./",

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { classify, gameAccuracy, scoreText, whiteWin, type ClassifyInput, type PositionEval, type Score } from './analysis'
 import { engineCount } from './engine'
 import { explain, prettySan } from './explain'
+import { setLang } from './i18n'
 import { buildReview, terminalScore } from './review'
 import { biggestWin, isObvious, isSacrifice } from './tactics'
 
@@ -94,10 +95,15 @@ describe('review', () => {
       evalOf({ kind: 'mate', value: -1 }, 'd8h4', cp(-100)), evalOf(mate),
     ])
     expect(r.moves[2].label).toBe('blunder')
+    expect(explain(r.moves[2], true)).toBe('Now your opponent can mate in 1. d4 was better.')
+    expect(explain(r.moves[2], false)).toBe('Now you can mate in 1. d4 was better.')
+    expect(r.moves[3].label).toBe('great')
+    expect(explain(r.moves[3], false)).toBe('Checkmate!')
+    setLang('nl')
     expect(explain(r.moves[2], true)).toBe('Nu kan je tegenstander mat geven in 1. Beter was d4.')
     expect(explain(r.moves[2], false)).toBe('Nu kun je mat geven in 1. Beter was d4.')
-    expect(r.moves[3].label).toBe('great')
     expect(explain(r.moves[3], false)).toBe('Schaakmat!')
+    setLang('en')
     expect(r.accuracy.b!).toBeGreaterThan(r.accuracy.w!)
   })
   it('noemt een stuk alleen gewonnen als het geen ruil is', () => {
@@ -107,8 +113,12 @@ describe('review', () => {
       const r = buildReview('x', c.history({ verbose: true }), [evalOf(cp(200), 'e1f1', cp(190)), evalOf(cp(-200), 'a7a6')])
       return explain(r.moves[0], true)
     }
+    expect(text('4k3/p5p1/5n2/8/7B/8/8/4K3 w - - 0 1', 'Bxf6')).toContain('winning chance')
+    expect(text('4k3/p5p1/8/8/7B/8/8/4K3 w - - 0 1', 'Bf6')).toContain('win the bishop on f6')
+    setLang('nl')
     expect(text('4k3/p5p1/5n2/8/7B/8/8/4K3 w - - 0 1', 'Bxf6')).toContain('winstkans')
     expect(text('4k3/p5p1/8/8/7B/8/8/4K3 w - - 0 1', 'Bf6')).toContain('de loper op f6 winnen')
+    setLang('en')
   })
   it('ziet pat als gelijkspel', () => {
     expect(terminalScore(new Chess('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'))).toEqual(cp(0))

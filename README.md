@@ -1,6 +1,7 @@
-# Schaakreview
+# Chess Review
 
 Je chess.com-partijen met review, puzzels om van je fouten te leren, en training voor opening, middenspel en eindspel.
+De site is standaard Engels; bij Settings kies je English of Nederlands.
 
 ## Starten
 Dubbelklik op `Start Schaakreview.bat`. De site opent op http://localhost:4173. Laat het zwarte venster open zolang je speelt.
@@ -14,8 +15,11 @@ Download daarom af en toe een back-up bij Instellingen.
 - `npm test`: tests
 - `npm run build`: nieuwe versie in `dist` zetten (nodig na elke wijziging, het startbestand gebruikt `dist`)
 
+## Teksten en talen
+Elke tekst staat in beide talen naast elkaar: `t('Engels', 'Nederlands')` in de schermen, of `['Engels', 'Nederlands']` in de gegevens (`src/lib/i18n.ts`). `npm test` controleert dat er niets onvertaald blijft.
+
 ## Een opening toevoegen
-Openingen staan in `src/lib/openings.ts`: zetten achter elkaar, met uitleg tussen accolades na je eigen zetten. `npm test` controleert of alles speelbaar is.
+Openingen staan in `src/lib/openings.ts`: zetten achter elkaar, met uitleg tussen accolades na je eigen zetten, in de vorm `{English | Nederlands}`. `npm test` controleert of alles speelbaar is.
 
 ## Puzzels
 `public/puzzles.csv` bevat bijna 17.000 puzzels uit de open database van Lichess (CC0, database.lichess.org). Een andere selectie maak je met `node scripts/kies-puzzels.mjs <bestand.csv>`.

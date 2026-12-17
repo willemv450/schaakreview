@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from 'react'
 import type { Color } from '../lib/analysis'
 import { checkGoal, HOLD, probe, startFen, type Endgame } from '../lib/endgames'
 import { Engine } from '../lib/engine'
+import { t, tr, type Text } from '../lib/i18n'
 import { applyUci } from '../lib/review'
 import { play, playMove } from '../lib/sound'
 import { recordProgress } from '../lib/store'
 import { Board } from './Board'
 
 type Phase = 'mine' | 'waiting' | 'failed' | 'done'
-const GOAL = { mate: 'Zet mat.', promotion: 'Laat je pion promoveren.', draw: `Houd ${HOLD} zetten stand en maak remise.` }
-const FAILED = { mate: 'Hiermee geef je de winst weg.', promotion: 'Hiermee geef je de winst weg.', draw: 'Hiermee verlies je de stelling.' }
+const GOAL: Record<Endgame['goal'], Text> = { mate: ['Give mate.', 'Zet mat.'], promotion: ['Promote your pawn.', 'Laat je pion promoveren.'], draw: [`Hold out for ${HOLD} moves and make a draw.`, `Houd ${HOLD} zetten stand en maak remise.`] }
+const FAILED: Record<Endgame['goal'], Text> = { mate: ['This throws away the win.', 'Hiermee geef je de winst weg.'], promotion: ['This throws away the win.', 'Hiermee geef je de winst weg.'], draw: ['This loses the position.', 'Hiermee verlies je de stelling.'] }
 
 /** Jij speelt tegen Stockfish; de tablebase bewaakt of je het resultaat nog vasthoudt. */
 export function EndgameTrainer({ endgame, side }: { endgame: Endgame; side: Color }) {
@@ -59,7 +60,7 @@ export function EndgameTrainer({ endgame, side }: { endgame: Endgame; side: Colo
       if (status === 'failed') {
         play('wrong')
         setPhase('failed')
-        setMessage(repeated ? 'Dit is drie keer dezelfde stelling, dus remise.' : new Chess(move.after).isStalemate() ? 'Pat! De koning kan nergens heen, dus het is remise.' : FAILED[endgame.goal])
+        setMessage(repeated ? t('This is the same position for the third time, so it is a draw.', 'Dit is drie keer dezelfde stelling, dus remise.') : new Chess(move.after).isStalemate() ? t('Stalemate! The king has nowhere to go, so it is a draw.', 'Pat! De koning kan nergens heen, dus het is remise.') : tr(FAILED[endgame.goal]))
         setTimeout(() => { if (live()) { setState(before); setPhase('mine'); setRevision((r) => r + 1) } }, 1400)
         return
       }
@@ -82,7 +83,7 @@ export function EndgameTrainer({ endgame, side }: { endgame: Endgame; side: Colo
   function finish(moves: number) {
     play('right', 0.25)
     setPhase('done')
-    setMessage(endgame.goal === 'mate' ? `Mat in ${moves} zetten!` : endgame.goal === 'promotion' ? 'Je pion is binnen. Goed gedaan!' : 'Remise gehouden!')
+    setMessage(endgame.goal === 'mate' ? t(`Mate in ${moves} moves!`, `Mat in ${moves} zetten!`) : endgame.goal === 'promotion' ? t('Your pawn made it. Well done!', 'Je pion is binnen. Goed gedaan!') : t('Draw held!', 'Remise gehouden!'))
     recordProgress('endgameProgress', endgame.id)
   }
 
@@ -101,16 +102,17 @@ export function EndgameTrainer({ endgame, side }: { endgame: Endgame; side: Colo
       </section>
       <section className="panel">
         <div className={`comment ${phase === 'done' ? 'ok' : phase === 'failed' ? 'bad' : ''}`} aria-live="polite">
-          <p className="verdict-line"><i className={`side ${side}`} /> <b>{GOAL[endgame.goal]}</b></p>
-          <p>{message || (state.moves ? `${state.moves} ${state.moves === 1 ? 'zet' : 'zetten'} gespeeld.` : `Jij speelt ${side === 'w' ? 'wit' : 'zwart'} en bent aan zet.`)}</p>
+          <p className="verdict-line"><i className={`side ${side}`} /> <b>{tr(GOAL[endgame.goal])}</b></p>
+          <p>{message || (state.moves ? t(`${state.moves} ${state.moves === 1 ? 'move' : 'moves'} played.`, `${state.moves} ${state.moves === 1 ? 'zet' : 'zetten'} gespeeld.`)
+            : side === 'w' ? t('You play White and it is your move.', 'Jij speelt wit en bent aan zet.') : t('You play Black and it is your move.', 'Jij speelt zwart en bent aan zet.'))}</p>
           <div className="actions">
-            {phase === 'done' ? <><button className="primary" autoFocus onClick={reset}>Nog een keer</button><a className="button" href="#/training/eindspel">Ander eindspel</a></> : <>
-              <button onClick={showHint} disabled={phase !== 'mine' || !!hint}>Toon een goede zet</button>
-              <button onClick={reset} disabled={!state.moves}>Opnieuw</button>
+            {phase === 'done' ? <><button className="primary" autoFocus onClick={reset}>{t('Once more', 'Nog een keer')}</button><a className="button" href="#/training/eindspel">{t('Another endgame', 'Ander eindspel')}</a></> : <>
+              <button onClick={showHint} disabled={phase !== 'mine' || !!hint}>{t('Show a good move', 'Toon een goede zet')}</button>
+              <button onClick={reset} disabled={!state.moves}>{t('Restart', 'Opnieuw')}</button>
             </>}
           </div>
         </div>
-        <div className="tips"><h2>Zo pak je het aan</h2><ol>{endgame.tips.map((t) => <li key={t}>{t}</li>)}</ol></div>
+        <div className="tips"><h2>{t('How to approach it', 'Zo pak je het aan')}</h2><ol>{endgame.tips.map((tip) => <li key={tip[1]}>{tr(tip)}</li>)}</ol></div>
       </section>
     </div>
   )

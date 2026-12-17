@@ -1,4 +1,4 @@
-Schaakreview valt onder de GPL-3.0-or-later. Deze onderdelen zitten in de site:
+Chess Review (Schaakreview) valt onder de GPL-3.0-or-later. Deze onderdelen zitten in de site:
 
 Stockfish 18 lite: GPLv3, zie engine/Copying.txt. Broncode: https://github.com/nmrugg/stockfish.js
 Puzzels: database.lichess.org, CC0.

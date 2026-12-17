@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cachedGames } from '../lib/chesscom'
+import { t, tr } from '../lib/i18n'
 import { mistakePuzzles, THEMES, type Puzzle } from '../lib/puzzles'
 import { getProgress, getSummaries, recordMistake, type Settings } from '../lib/store'
 import { PuzzleTrainer } from '../components/PuzzleTrainer'
@@ -10,10 +11,10 @@ export function PuzzlesPage({ tab, onlyGame, settings, onChange }: { tab: 'foute
   return (
     <div className="page wide">
       <div className="heading">
-        <h1>{tab === 'fouten' ? 'Mijn fouten' : 'Puzzels op jouw niveau'}</h1>
-        <nav className="tabs" aria-label="Soort puzzels">
-          <a href="#/puzzels/fouten" aria-current={tab === 'fouten' ? 'page' : undefined}>Mijn fouten</a>
-          <a href="#/puzzels/lichess" aria-current={tab === 'lichess' ? 'page' : undefined}>Op jouw niveau</a>
+        <h1>{tab === 'fouten' ? t('My mistakes', 'Mijn fouten') : t('Puzzles at your level', 'Puzzels op jouw niveau')}</h1>
+        <nav className="tabs" aria-label={t('Kind of puzzles', 'Soort puzzels')}>
+          <a href="#/puzzels/fouten" aria-current={tab === 'fouten' ? 'page' : undefined}>{t('My mistakes', 'Mijn fouten')}</a>
+          <a href="#/puzzels/lichess" aria-current={tab === 'lichess' ? 'page' : undefined}>{t('At your level', 'Op jouw niveau')}</a>
         </nav>
       </div>
       {tab === 'fouten' ? <Mistakes onlyGame={onlyGame} username={settings.username} /> : <Training settings={settings} onChange={onChange} />}
@@ -37,11 +38,11 @@ function Mistakes({ onlyGame, username }: { onlyGame?: string; username: string 
     return () => { live = false }
   }, [onlyGame, username])
 
-  if (!puzzles) return <p className="muted">Laden…</p>
+  if (!puzzles) return <p className="muted">{t('Loading…', 'Laden…')}</p>
   if (!puzzles.length) return (
     <div className="empty">
-      <p>{onlyGame ? 'In deze partij maakte je geen fouten om te oefenen.' : 'Hier komen je eigen fouten en blunders als puzzel. Review eerst een partij.'}</p>
-      <div className="actions"><a className="button primary" href="#/">Kies een partij</a><a className="button" href="#/puzzels/lichess">Puzzels op jouw niveau</a></div>
+      <p>{onlyGame ? t('You made no mistakes to practise in this game.', 'In deze partij maakte je geen fouten om te oefenen.') : t('Your own mistakes and blunders appear here as puzzles. Review a game first.', 'Hier komen je eigen fouten en blunders als puzzel. Review eerst een partij.')}</p>
+      <div className="actions"><a className="button primary" href="#/">{t('Choose a game', 'Kies een partij')}</a><a className="button" href="#/puzzels/lichess">{t('Puzzles at your level', 'Puzzels op jouw niveau')}</a></div>
     </div>
   )
   const puzzle = puzzles[index % puzzles.length]
@@ -51,8 +52,8 @@ function Mistakes({ onlyGame, username }: { onlyGame?: string; username: string 
         recordMistake(puzzle.id, ok)
         setSolved((s) => { const n = new Set(s); if (ok) n.add(puzzle.id); else n.delete(puzzle.id); return n })
       }}>
-      <div className="tally"><p><b>{solved.size}</b> van {puzzles.length} opgelost{onlyGame && ' uit deze partij'}</p><progress value={solved.size} max={puzzles.length} /></div>
-      {onlyGame && <p><a href="#/puzzels/fouten">Oefen fouten uit al je partijen</a></p>}
+      <div className="tally"><p><b>{solved.size}</b> {t('of', 'van')} {puzzles.length} {t('solved', 'opgelost')}{onlyGame && t(' from this game', ' uit deze partij')}</p><progress value={solved.size} max={puzzles.length} /></div>
+      {onlyGame && <p><a href="#/puzzels/fouten">{t('Practise mistakes from all your games', 'Oefen fouten uit al je partijen')}</a></p>}
     </PuzzleSolver>
   )
 }
@@ -62,8 +63,8 @@ function Training({ settings, onChange }: { settings: Settings; onChange: (s: Se
   return (
     <PuzzleTrainer key={theme + settings.side} theme={theme} side={settings.side}>
       <SideSwitch settings={settings} onChange={onChange} />
-      <fieldset className="themes"><legend>Thema</legend>
-        {THEMES.map(([id, name]) => <button key={id} aria-pressed={theme === id} onClick={() => setTheme(id)}>{name}</button>)}
+      <fieldset className="themes"><legend>{t('Theme', 'Thema')}</legend>
+        {THEMES.map(([id, name]) => <button key={id} aria-pressed={theme === id} onClick={() => setTheme(id)}>{tr(name)}</button>)}
       </fieldset>
     </PuzzleTrainer>
   )

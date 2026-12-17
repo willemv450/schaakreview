@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { t } from '../lib/i18n'
 import { applyResult, takePuzzle, type Puzzle } from '../lib/puzzles'
 import { DEFAULT_STATS, getStats, saveStats, type PuzzleStats, type Settings } from '../lib/store'
 import { PuzzleSolver } from './PuzzleSolver'
@@ -21,7 +22,7 @@ export function PuzzleTrainer({ theme, side, children }: { theme: string; side: 
       const found = await takePuzzle(theme, side, statsRef.current)
       if (mine === request.current) setPuzzle(found)
     } catch (e) {
-      if (mine === request.current) setError(e instanceof TypeError ? 'De puzzels konden niet worden geladen. Draait het startvenster nog?' : (e as Error).message)
+      if (mine === request.current) setError(e instanceof TypeError ? t('The puzzles could not be loaded. Check your connection, or on the laptop whether the start window is still open.', 'De puzzels konden niet worden geladen. Controleer je verbinding, of op de laptop of het startvenster nog open staat.') : (e as Error).message)
     }
   }, [theme, side])
 
@@ -33,8 +34,8 @@ export function PuzzleTrainer({ theme, side, children }: { theme: string; side: 
 
   const info = <>
     <div className="tally">
-      <p className="rating"><b>{stats.rating}</b> puzzelrating {delta !== null && <span className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '+' : ''}{delta}</span>}</p>
-      <p>Reeks <b>{stats.streak}</b>, beste <b>{stats.bestStreak}</b>. Opgelost: <b>{stats.solved}</b> van {stats.played}.</p>
+      <p className="rating"><b>{stats.rating}</b> {t('puzzle rating', 'puzzelrating')} {delta !== null && <span className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '+' : ''}{delta}</span>}</p>
+      <p>{t('Streak', 'Reeks')} <b>{stats.streak}</b>, {t('best', 'beste')} <b>{stats.bestStreak}</b>. {t('Solved', 'Opgelost')}: <b>{stats.solved}</b> {t('of', 'van')} {stats.played}.</p>
     </div>
     {children}
   </>
@@ -42,7 +43,7 @@ export function PuzzleTrainer({ theme, side, children }: { theme: string; side: 
   if (!puzzle) return (
     <div className="review">
       <div className="board-side"><div className="board placeholder">
-        {error ? <div className="notice"><p>{error}</p><div className="actions"><button onClick={next}>Opnieuw proberen</button><a className="button" href="#/puzzels/fouten">Mijn fouten oefenen</a></div></div> : <p className="muted">Puzzel laden…</p>}
+        {error ? <div className="notice"><p>{error}</p><div className="actions"><button onClick={next}>{t('Try again', 'Opnieuw proberen')}</button><a className="button" href="#/puzzels/fouten">{t('Practise my mistakes', 'Mijn fouten oefenen')}</a></div></div> : <p className="muted">{t('Loading puzzle…', 'Puzzel laden…')}</p>}
       </div></div>
       <section className="panel">{info}</section>
     </div>

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LABELS, scoreText, whiteWin, type Color } from '../lib/analysis'
-import { cachedGames, clocks, colorOf, sides, syncGames, type Game } from '../lib/chesscom'
+import { cachedGames, clocks, colorOf, openingOf, sides, syncGames, type Game } from '../lib/chesscom'
 import { analyseGame, loadMoves } from '../lib/engine'
 import { explain, prettySan } from '../lib/explain'
+import { t } from '../lib/i18n'
 import { REVIEW_VERSION, uciOf, type GameReview, type ReviewMove } from '../lib/review'
 import { playMove } from '../lib/sound'
 import { getReview, saveReview, type Settings } from '../lib/store'
 import { Board } from '../components/Board'
 import { EvalGraph } from '../components/EvalGraph'
-import { Badge, LABEL_INFO } from '../components/labels'
+import { Badge, labelName } from '../components/labels'
 
 async function findGame(id: string, username: string, signal: AbortSignal): Promise<Game> {
   const find = (g: Game[]) => g.find((x) => x.id === id)
@@ -16,7 +17,7 @@ async function findGame(id: string, username: string, signal: AbortSignal): Prom
   if (known) return known
   await syncGames(username, () => {}, signal)
   const game = find(await cachedGames(username))
-  if (!game) throw new Error('Deze partij staat niet tussen je partijen.')
+  if (!game) throw new Error(t('This game is not among your games.', 'Deze partij staat niet tussen je partijen.'))
   return game
 }
 
@@ -42,11 +43,11 @@ export function ReviewPage({ id, startPly, settings: { username, depth } }: { id
       const fresh = await analyseGame(g, depth, ctrl.signal, setProgress)
       await saveReview(fresh)
       if (live()) setReview(fresh)
-    })().catch((e: Error) => { if (live()) setError(e instanceof TypeError ? 'chess.com is niet bereikbaar. Controleer je internetverbinding.' : e.message) })
+    })().catch((e: Error) => { if (live()) setError(e instanceof TypeError ? t('chess.com cannot be reached. Check your internet connection.', 'chess.com is niet bereikbaar. Controleer je internetverbinding.') : e.message) })
     return () => ctrl.abort()
   }, [id, username, depth, attempt])
 
-  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/">Terug naar je partijen</a></div> : <p className="muted">Partij laden…</p>}</div>
+  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/">{t('Back to your games', 'Terug naar je partijen')}</a></div> : <p className="muted">{t('Loading game…', 'Partij laden…')}</p>}</div>
   return <Viewer {...{ game, review, progress, error, username, startPly }} redo={() => { setReview(null); setAttempt((n) => n + 1) }} />
 }
 
@@ -113,7 +114,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
       <section className="board-side">
         {bar(view === 'w' ? 'b' : 'w')}
         <div className="board-row">
-          <div className={`evalbar ${view}`} role="img" aria-label={score ? `Evaluatie ${scoreText(score)}` : 'Nog geen evaluatie'}>
+          <div className={`evalbar ${view}`} role="img" aria-label={score ? `${t('Evaluation', 'Evaluatie')} ${scoreText(score)}` : t('No evaluation yet', 'Nog geen evaluatie')}>
             <i style={{ height: `${score ? whiteWin(score) : 50}%` }} />{score && <span>{scoreText(score)}</span>}
           </div>
           <Board fen={last?.after ?? start} orientation={view} lastMove={last && uciOf(last)} arrow={current && current.bestUci !== current.uci ? current.bestUci : undefined}
@@ -121,32 +122,32 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
         </div>
         {bar(view)}
         <div className="controls">
-          {step('first', 'Naar het begin', 0, !ply)}
-          {step('previous', 'Vorige zet', ply - 1, !ply)}
-          {step('next', 'Volgende zet', ply + 1, ply === moves.length)}
-          {step('last', 'Naar het einde', moves.length, ply === moves.length)}
-          <button onClick={() => setView(view === 'w' ? 'b' : 'w')}>Bord draaien</button>
+          {step('first', t('To the start', 'Naar het begin'), 0, !ply)}
+          {step('previous', t('Previous move', 'Vorige zet'), ply - 1, !ply)}
+          {step('next', t('Next move', 'Volgende zet'), ply + 1, ply === moves.length)}
+          {step('last', t('To the end', 'Naar het einde'), moves.length, ply === moves.length)}
+          <button onClick={() => setView(view === 'w' ? 'b' : 'w')}>{t('Flip board', 'Bord draaien')}</button>
         </div>
       </section>
 
       <section className="panel">
         <header>
-          <h1>Tegen {sides(game, username).them.name}</h1>
-          <p className="muted">{game.opening}. <a href={game.url} target="_blank" rel="noreferrer">Bekijk op chess.com</a></p>
+          <h1>{t('Against', 'Tegen')} {sides(game, username).them.name}</h1>
+          <p className="muted">{openingOf(game)}. <a href={game.url} target="_blank" rel="noreferrer">{t('View on chess.com', 'Bekijk op chess.com')}</a></p>
         </header>
 
         {!review && (error
-          ? <div className="notice"><p>{error}</p>{moves.length > 0 && <button onClick={redo}>Opnieuw proberen</button>}</div>
-          : <div className="working" role="status"><p>Stockfish bekijkt je zetten… {Math.round(progress * 100)}%</p><progress value={progress} /><p className="muted">Je kunt ondertussen al door de partij bladeren.</p></div>)}
+          ? <div className="notice"><p>{error}</p>{moves.length > 0 && <button onClick={redo}>{t('Try again', 'Opnieuw proberen')}</button>}</div>
+          : <div className="working" role="status"><p>{t('Stockfish is checking your moves…', 'Stockfish bekijkt je zetten…')} {Math.round(progress * 100)}%</p><progress value={progress} /><p className="muted">{t('Meanwhile you can already step through the game.', 'Je kunt ondertussen al door de partij bladeren.')}</p></div>)}
 
         {review && <>
           <div className="comment" aria-live="polite">
             {current
-              ? <><p className="verdict-line"><Badge label={current.label} /> <b>{prettySan(current.san)}</b> {LABEL_INFO[current.label].name}</p><p>{explain(current, current.color === me)}</p></>
-              : <><p className="verdict-line"><b>{mistakes.length ? `${mistakes.length} ${mistakes.length === 1 ? 'leermoment' : 'leermomenten'} in deze partij` : 'Geen fouten of blunders van jou'}</b></p><p>Blader met de pijltjestoetsen of klik op een zet.</p></>}
+              ? <><p className="verdict-line"><Badge label={current.label} /> <b>{prettySan(current.san)}</b> {labelName(current.label)}</p><p>{explain(current, current.color === me)}</p></>
+              : <><p className="verdict-line"><b>{mistakes.length ? t(`${mistakes.length} learning ${mistakes.length === 1 ? 'moment' : 'moments'} in this game`, `${mistakes.length} ${mistakes.length === 1 ? 'leermoment' : 'leermomenten'} in deze partij`) : t('No mistakes or blunders by you', 'Geen fouten of blunders van jou')}</b></p><p>{t('Step through with the arrow keys or click a move.', 'Blader met de pijltjestoetsen of klik op een zet.')}</p></>}
             <div className="actions">
-              {nextMistake && <button className="primary" onClick={() => go(nextMistake)}>{nextMistake === mistakes[0] ? 'Naar je eerste fout' : 'Volgende fout van jou'}</button>}
-              {mistakes.length > 0 && <a className="button" href={`#/puzzels/fouten/${game.id}`}>Oefen deze fouten</a>}
+              {nextMistake && <button className="primary" onClick={() => go(nextMistake)}>{nextMistake === mistakes[0] ? t('To your first mistake', 'Naar je eerste fout') : t('Your next mistake', 'Volgende fout van jou')}</button>}
+              {mistakes.length > 0 && <a className="button" href={`#/puzzels/fouten/${game.id}`}>{t('Practise these mistakes', 'Oefen deze fouten')}</a>}
             </div>
           </div>
           <EvalGraph review={review} ply={ply} onSelect={go} />
@@ -166,14 +167,14 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
 
         {review && <>
           <table className="score">
-            <thead><tr><th><span className="sr">Onderdeel</span></th><th>{game.white.name}</th><th>{game.black.name}</th></tr></thead>
+            <thead><tr><th><span className="sr">{t('Item', 'Onderdeel')}</span></th><th>{game.white.name}</th><th>{game.black.name}</th></tr></thead>
             <tbody>
-              <tr className="accuracy"><th>Accuraatheid</th>{(['w', 'b'] as const).map((c) => <td key={c}>{review.accuracy[c]?.toFixed(1) ?? '–'}</td>)}</tr>
-              {game.chesscom && <tr className="muted"><th>Volgens chess.com</th><td>{game.chesscom.white.toFixed(1)}</td><td>{game.chesscom.black.toFixed(1)}</td></tr>}
-              {LABELS.map((l) => <tr key={l}><th><Badge label={l} /> {LABEL_INFO[l].name}</th><td>{review.counts.w[l]}</td><td>{review.counts.b[l]}</td></tr>)}
+              <tr className="accuracy"><th>{t('Accuracy', 'Accuraatheid')}</th>{(['w', 'b'] as const).map((c) => <td key={c}>{review.accuracy[c]?.toFixed(1) ?? '–'}</td>)}</tr>
+              {game.chesscom && <tr className="muted"><th>{t('According to chess.com', 'Volgens chess.com')}</th><td>{game.chesscom.white.toFixed(1)}</td><td>{game.chesscom.black.toFixed(1)}</td></tr>}
+              {LABELS.map((l) => <tr key={l}><th><Badge label={l} /> {labelName(l)}</th><td>{review.counts.w[l]}</td><td>{review.counts.b[l]}</td></tr>)}
             </tbody>
           </table>
-          <button className="quiet" onClick={redo}>Review opnieuw berekenen</button>
+          <button className="quiet" onClick={redo}>{t('Recalculate review', 'Review opnieuw berekenen')}</button>
         </>}
       </section>
     </div>

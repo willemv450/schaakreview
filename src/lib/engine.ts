@@ -3,6 +3,7 @@ import type { Color, Line, PositionEval, Score } from './analysis'
 import type { Game } from './chesscom'
 import { buildReview, terminalScore, type GameReview } from './review'
 import type { Settings } from './store'
+import { t } from './i18n'
 import { isTouch } from './touch'
 
 const NODES: Record<Settings['depth'], number> = { snel: 120_000, normaal: 350_000, diep: 1_200_000 }
@@ -22,7 +23,7 @@ export class Engine {
   private ready: Promise<unknown>
 
   constructor() {
-    this.worker.onerror = () => this.fail(new Error('De schaakengine kon niet starten. Herlaad de pagina.'))
+    this.worker.onerror = () => this.fail(new Error(t('The chess engine could not start. Reload the page.', 'De schaakengine kon niet starten. Herlaad de pagina.')))
     this.ready = this.ask(['uci', 'setoption name MultiPV value 2', 'isready'], (t) => t === 'readyok')
   }
   private ask(commands: string[], done: (text: string) => boolean): Promise<void> {
@@ -43,12 +44,12 @@ export class Engine {
       if (info) lines[info.index] = info.line
       return t.startsWith('bestmove')
     })
-    if (!lines[0]) throw new Error('De schaakengine gaf geen antwoord.')
+    if (!lines[0]) throw new Error(t('The chess engine did not respond.', 'De schaakengine gaf geen antwoord.'))
     return { score: lines[0].score, lines }
   }
   stop() {
     this.worker.terminate()
-    this.fail(new DOMException('Gestopt', 'AbortError'))
+    this.fail(new DOMException('Stopped', 'AbortError'))
   }
 }
 
@@ -64,7 +65,7 @@ export const engineCount = (cores: number, touch: boolean) => Math.min(touch ? 2
 /** Berekent een review met meerdere engines naast elkaar. */
 export async function analyseGame(game: Game, depth: Settings['depth'], signal: AbortSignal, onProgress: (part: number) => void): Promise<GameReview> {
   const { chess, moves } = loadMoves(game.pgn)
-  if (!moves.length) throw new Error('In deze partij is geen zet gespeeld, dus er valt niets te reviewen.')
+  if (!moves.length) throw new Error(t('No moves were played in this game, so there is nothing to review.', 'In deze partij is geen zet gespeeld, dus er valt niets te reviewen.'))
   const fens = [moves[0].before, ...moves.map((m) => m.after)]
   const evals: PositionEval[] = new Array(fens.length)
   // Remise door herhaling is alleen aan de hele partij te zien, niet aan de slotstelling.

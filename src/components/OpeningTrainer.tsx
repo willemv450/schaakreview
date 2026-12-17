@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { prettySan } from '../lib/explain'
+import { t, tr } from '../lib/i18n'
 import { parseLine, type Opening } from '../lib/openings'
 import { play, playMove } from '../lib/sound'
 import { recordProgress, type Progress } from '../lib/store'
@@ -53,11 +54,13 @@ export function OpeningTrainer({ opening, initial }: { opening: Opening; initial
   }
 
   const nextLine = (index + 1) % opening.lines.length
-  const text = done ? (learn ? 'Dat was de variant. Lukt het ook zonder hulp?' : errors ? `Afgerond met ${errors} ${errors === 1 ? 'vergissing' : 'vergissingen'}. Probeer het nog eens foutloos.` : 'Foutloos! Deze variant ken je.')
-    : !mine ? myLast?.note ?? 'Je tegenstander begint.'
-    : learn ? target.note
-    : missed ? `In deze variant speel je hier ${prettySan(target.san)}.`
-    : ply ? 'Wat speel je nu?' : 'Begin maar. Wat is je eerste zet?'
+  const text = done ? (learn ? t('That was the line. Can you do it without help?', 'Dat was de variant. Lukt het ook zonder hulp?')
+      : errors ? t(`Finished with ${errors} ${errors === 1 ? 'slip' : 'slips'}. Try it once more without errors.`, `Afgerond met ${errors} ${errors === 1 ? 'vergissing' : 'vergissingen'}. Probeer het nog eens foutloos.`)
+      : t('No errors! You know this line.', 'Foutloos! Deze variant ken je.'))
+    : !mine ? (myLast?.note ? tr(myLast.note) : t('Your opponent starts.', 'Je tegenstander begint.'))
+    : learn ? (target.note ? tr(target.note) : '')
+    : missed ? t(`In this line you play ${prettySan(target.san)} here.`, `In deze variant speel je hier ${prettySan(target.san)}.`)
+    : ply ? t('What do you play now?', 'Wat speel je nu?') : t('Go ahead. What is your first move?', 'Begin maar. Wat is je eerste zet?')
 
   return (
     <div className="review">
@@ -67,26 +70,26 @@ export function OpeningTrainer({ opening, initial }: { opening: Opening; initial
       </section>
       <section className="panel">
         <div className={`comment ${done && !learn && !errors ? 'ok' : missed ? 'bad' : ''}`} aria-live="polite">
-          <p className="verdict-line"><i className={`side ${opening.side}`} /> <b>{opening.lines[index].name}</b></p>
+          <p className="verdict-line"><i className={`side ${opening.side}`} /> <b>{tr(opening.lines[index].name)}</b></p>
           <p>{mine && learn && <b>{prettySan(target.san)}: </b>}{text}</p>
           <div className="actions">
-            {done && (learn || errors > 0) && <button className="primary" autoFocus onClick={() => restart(index, false)}>{learn ? 'Nu uit je hoofd' : 'Nog een keer'}</button>}
-            {done && !learn && opening.lines.length > 1 && <button className={errors ? '' : 'primary'} onClick={() => restart(nextLine, true)}>Volgende variant</button>}
-            {!done && <button onClick={() => restart(index, !learn)}>{learn ? 'Overhoor me' : 'Doe het voor'}</button>}
-            {ply > 1 && <button onClick={() => restart(index, learn)}>Opnieuw</button>}
+            {done && (learn || errors > 0) && <button className="primary" autoFocus onClick={() => restart(index, false)}>{learn ? t('Now from memory', 'Nu uit je hoofd') : t('Once more', 'Nog een keer')}</button>}
+            {done && !learn && opening.lines.length > 1 && <button className={errors ? '' : 'primary'} onClick={() => restart(nextLine, true)}>{t('Next line', 'Volgende variant')}</button>}
+            {!done && <button onClick={() => restart(index, !learn)}>{learn ? t('Test me', 'Overhoor me') : t('Show me', 'Doe het voor')}</button>}
+            {ply > 1 && <button onClick={() => restart(index, learn)}>{t('Restart', 'Opnieuw')}</button>}
           </div>
         </div>
-        <div className="line-progress"><progress value={ply} max={moves.length} aria-label="Voortgang in deze variant" /></div>
+        <div className="line-progress"><progress value={ply} max={moves.length} aria-label={t('Progress in this line', 'Voortgang in deze variant')} /></div>
         <div>
-          <h2>Varianten</h2>
+          <h2>{t('Lines', 'Varianten')}</h2>
           <ul className="variants">
             {opening.lines.map((l, i) => (
-              <li key={l.name}><button aria-pressed={i === index} onClick={() => restart(i, true)}>{l.name}{known[key(i)] ? <span className="known"><Icon name="check" /> Geleerd</span> : null}</button></li>
+              <li key={l.name[1]}><button aria-pressed={i === index} onClick={() => restart(i, true)}>{tr(l.name)}{known[key(i)] ? <span className="known"><Icon name="check" /> {t('Learned', 'Geleerd')}</span> : null}</button></li>
             ))}
           </ul>
         </div>
-        <p className="muted">{opening.idea}</p>
-        <a className="button" href={`#/training/openingen/puzzels-${opening.id}`}>Puzzels uit deze opening</a>
+        <p className="muted">{tr(opening.idea)}</p>
+        <a className="button" href={`#/training/openingen/puzzels-${opening.id}`}>{t('Puzzles from this opening', 'Puzzels uit deze opening')}</a>
       </section>
     </div>
   )

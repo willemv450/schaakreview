@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon, type IconName } from './components/Icon'
+import { setLang, t, tr, type Text } from './lib/i18n'
 import { play, setSoundEnabled } from './lib/sound'
 import { DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
 import { GamesPage } from './pages/GamesPage'
@@ -10,12 +11,12 @@ import { TrainingPage } from './pages/TrainingPage'
 
 const readRoute = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
 
-interface Item { key: string; href: string; icon: IconName; text: string; sub?: [href: string, text: string][] }
+interface Item { key: string; href: string; icon: IconName; text: Text; sub?: [href: string, text: Text][] }
 const MENU: Item[] = [
-  { key: 'partijen', href: '#/', icon: 'games', text: 'Partijen' },
-  { key: 'puzzels', href: '#/puzzels/fouten', icon: 'puzzle', text: 'Puzzels', sub: [['#/puzzels/fouten', 'Mijn fouten'], ['#/puzzels/lichess', 'Op jouw niveau']] },
-  { key: 'training', href: '#/training/openingen', icon: 'training', text: 'Training', sub: [['#/training/openingen', 'Openingen'], ['#/training/middenspel', 'Middenspel'], ['#/training/eindspel', 'Eindspel']] },
-  { key: 'instellingen', href: '#/instellingen', icon: 'settings', text: 'Instellingen' },
+  { key: 'partijen', href: '#/', icon: 'games', text: ['Games', 'Partijen'] },
+  { key: 'puzzels', href: '#/puzzels/fouten', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzels/fouten', ['My mistakes', 'Mijn fouten']], ['#/puzzels/lichess', ['At your level', 'Op jouw niveau']]] },
+  { key: 'training', href: '#/training/openingen', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/openingen', ['Openings', 'Openingen']], ['#/training/middenspel', ['Middlegame', 'Middenspel']], ['#/training/eindspel', ['Endgame', 'Eindspel']]] },
+  { key: 'instellingen', href: '#/instellingen', icon: 'settings', text: ['Settings', 'Instellingen'] },
 ]
 
 export function App() {
@@ -31,6 +32,9 @@ export function App() {
   useEffect(() => { if (settings) setSoundEnabled(settings.sound) }, [settings])
 
   const change = (s: Settings) => { setSettings(s); saveSettings(s) }
+  // Wachten op de instellingen, zodat de site niet eerst in de verkeerde taal verschijnt.
+  if (!settings) return null
+  setLang(settings.language)
   const [page, a = '', b] = route
   const section = !page || page === 'partij' ? 'partijen' : page
   const here = `#/${page}/${a}`
@@ -38,33 +42,29 @@ export function App() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <a className="brand" href="#/"><span aria-hidden>♞{'\uFE0E'}</span> Schaakreview</a>
-        <nav aria-label="Hoofdmenu">
+        <a className="brand" href="#/"><span aria-hidden>♞{'\uFE0E'}</span> Chess Review</a>
+        <nav aria-label={t('Main menu', 'Hoofdmenu')}>
           {MENU.map((m) => (
             <div key={m.key} className="menu-group">
-              <a className="menu-item" href={m.href} aria-current={section === m.key ? (m.sub ? 'true' : 'page') : undefined}><Icon name={m.icon} /><span>{m.text}</span></a>
-              {m.sub && <div className="submenu">{m.sub.map(([href, text]) => <a key={href} href={href} aria-current={here === href ? 'page' : undefined}>{text}</a>)}</div>}
+              <a className="menu-item" href={m.href} aria-current={section === m.key ? (m.sub ? 'true' : 'page') : undefined}><Icon name={m.icon} /><span>{tr(m.text)}</span></a>
+              {m.sub && <div className="submenu">{m.sub.map(([href, text]) => <a key={href} href={href} aria-current={here === href ? 'page' : undefined}>{tr(text)}</a>)}</div>}
             </div>
           ))}
         </nav>
-        {settings && (
-          <button className="sound" aria-pressed={settings.sound} onClick={() => {
-            const sound = !settings.sound
-            setSoundEnabled(sound)
-            play('move')
-            change({ ...settings, sound })
-          }}><Icon name={settings.sound ? 'sound' : 'mute'} /><span>{settings.sound ? 'Geluid aan' : 'Geluid uit'}</span></button>
-        )}
+        <button className="sound" aria-pressed={settings.sound} onClick={() => {
+          const sound = !settings.sound
+          setSoundEnabled(sound)
+          play('move')
+          change({ ...settings, sound })
+        }}><Icon name={settings.sound ? 'sound' : 'mute'} /><span>{settings.sound ? t('Sound on', 'Geluid aan') : t('Sound off', 'Geluid uit')}</span></button>
       </aside>
-      {settings && (
-        <main>
-          {page === 'partij' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
-            : page === 'puzzels' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'lichess' ? 'lichess' : 'fouten'} onlyGame={a === 'fouten' ? b : undefined} settings={settings} onChange={change} />
-            : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />
-            : page === 'instellingen' ? <SettingsPage settings={settings} onChange={change} />
-            : <GamesPage settings={settings} />}
-        </main>
-      )}
+      <main>
+        {page === 'partij' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
+          : page === 'puzzels' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'lichess' ? 'lichess' : 'fouten'} onlyGame={a === 'fouten' ? b : undefined} settings={settings} onChange={change} />
+          : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />
+          : page === 'instellingen' ? <SettingsPage settings={settings} onChange={change} />
+          : <GamesPage settings={settings} />}
+      </main>
     </div>
   )
 }

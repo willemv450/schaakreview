@@ -4,3 +4,4 @@ dist
 .claude
 *.docx
 schaakreview-*.json
+chess-review-*.json
