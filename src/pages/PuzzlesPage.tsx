@@ -7,7 +7,7 @@ import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { SideSwitch } from '../components/SideSwitch'
 import { PuzzleSolver } from '../components/PuzzleSolver'
 
-export function PuzzlesPage({ tab, onlyGame, settings, onChange }: { tab: 'fouten' | 'lichess'; onlyGame?: string; settings: Settings; onChange: (s: Settings) => void }) {
+export function PuzzlesPage({ tab, onlyGame, first, settings, onChange }: { tab: 'fouten' | 'lichess'; onlyGame?: string; first?: string; settings: Settings; onChange: (s: Settings) => void }) {
   return (
     <div className="page wide">
       <div className="heading">
@@ -17,7 +17,7 @@ export function PuzzlesPage({ tab, onlyGame, settings, onChange }: { tab: 'foute
           <a href="#/puzzels/lichess" aria-current={tab === 'lichess' ? 'page' : undefined}>{t('At your level', 'Op jouw niveau')}</a>
         </nav>
       </div>
-      {tab === 'fouten' ? <Mistakes onlyGame={onlyGame} username={settings.username} /> : <Training settings={settings} onChange={onChange} />}
+      {tab === 'fouten' ? <Mistakes onlyGame={onlyGame} username={settings.username} /> : <Training first={first} settings={settings} onChange={onChange} />}
     </div>
   )
 }
@@ -42,7 +42,7 @@ function Mistakes({ onlyGame, username }: { onlyGame?: string; username: string 
   if (!puzzles.length) return (
     <div className="empty">
       <p>{onlyGame ? t('You made no mistakes to practise in this game.', 'In deze partij maakte je geen fouten om te oefenen.') : t('Your own mistakes and blunders appear here as puzzles. Review a game first.', 'Hier komen je eigen fouten en blunders als puzzel. Review eerst een partij.')}</p>
-      <div className="actions"><a className="button primary" href="#/">{t('Choose a game', 'Kies een partij')}</a><a className="button" href="#/puzzels/lichess">{t('Puzzles at your level', 'Puzzels op jouw niveau')}</a></div>
+      <div className="actions"><a className="button primary" href="#/partijen">{t('Choose a game', 'Kies een partij')}</a><a className="button" href="#/puzzels/lichess">{t('Puzzles at your level', 'Puzzels op jouw niveau')}</a></div>
     </div>
   )
   const puzzle = puzzles[index % puzzles.length]
@@ -58,10 +58,10 @@ function Mistakes({ onlyGame, username }: { onlyGame?: string; username: string 
   )
 }
 
-function Training({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
+function Training({ first, settings, onChange }: { first?: string; settings: Settings; onChange: (s: Settings) => void }) {
   const [theme, setTheme] = useState('mix')
   return (
-    <PuzzleTrainer key={theme + settings.side} theme={theme} side={settings.side}>
+    <PuzzleTrainer key={theme + settings.side} theme={theme} side={settings.side} first={first}>
       <SideSwitch settings={settings} onChange={onChange} />
       <fieldset className="themes"><legend>{t('Theme', 'Thema')}</legend>
         {THEMES.map(([id, name]) => <button key={id} aria-pressed={theme === id} onClick={() => setTheme(id)}>{tr(name)}</button>)}

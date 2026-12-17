@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { OPENINGS } from './openings'
 import { applyResult, judge, mistakePuzzles, parseLibrary, pickPuzzle, SETS, THEMES, toPuzzle } from './puzzles'
 import { applyUci } from './review'
+import { lessonProgress, mainTimeClass, nextOpening, ratingSeries } from './stats'
 import { DEFAULT_STATS, parseBackup, type Summary } from './store'
 
 const raw = {
@@ -110,5 +111,35 @@ describe('back-up', () => {
   it('accepteert een goede back-up', () => expect(parseBackup(file({ settings: { username: 'x' } }))).toEqual({ settings: { username: 'x' } }))
   it.each(['geen json', '{}', file({ onbekend: {} }), file({ 'review:1': { moves: 'kapot' } }), file({ settings: null })])('weigert een kapot bestand (%#)', (t) => {
     expect(() => parseBackup(t)).toThrow()
+  })
+})
+
+describe('startpagina', () => {
+  const base = parseGame(raw)!
+  const game = (id: string, days: number, timeClass: string, rating: number, rated = true) =>
+    ({ ...base, id, endTime: Date.UTC(2026, 11, 17) - days * 86_400_000, timeClass, rated, black: { ...base.black, rating } })
+  const now = Date.UTC(2026, 11, 17)
+  const games = [game('a', 1, 'rapid', 520), game('b', 3, 'rapid', 510), game('c', 2, 'blitz', 300), game('d', 5, 'rapid', 500, false), game('e', 200, 'bullet', 400), game('f', 210, 'bullet', 410), game('g', 220, 'bullet', 420)]
+
+  it('volgt je rating per tempo, alleen rated en oudste eerst', () => {
+    expect(ratingSeries(games, 'ik', 'rapid').map((p) => p.rating)).toEqual([510, 520])
+    expect(ratingSeries(games, 'ik', 'bullet', now - 205 * 86_400_000).map((p) => p.rating)).toEqual([400])
+  })
+  it('kiest het tempo dat je de laatste 90 dagen het meest speelde', () => {
+    expect(mainTimeClass(games, now)).toBe('rapid')
+    expect(mainTimeClass(games.filter((g) => g.timeClass === 'bullet'), now)).toBe('bullet')
+    expect(mainTimeClass([], now)).toBeNull()
+  })
+  it('telt geleerde varianten en gelukte eindspelen', () => {
+    const p = lessonProgress({ 'italiaans:0': 1, 'italiaans:1': 2, 'onbekend:0': 1 }, { dame: 1, verdwenen: 3 })
+    expect(p.lines.done).toBe(2)
+    expect(p.lines.total).toBe(OPENINGS.reduce((n, o) => n + o.lines.length, 0))
+    expect(p.endgames).toEqual({ done: 1, total: 10 })
+  })
+  it('stelt de volgende opening voor in jouw kleur', () => {
+    const allItalian = Object.fromEntries(OPENINGS[0].lines.map((_, i) => [`${OPENINGS[0].id}:${i}`, 1]))
+    expect(nextOpening({}, 'w')).toBe(OPENINGS[0].id)
+    expect(nextOpening(allItalian, 'w')).toBe(OPENINGS[1].id)
+    expect(OPENINGS.find((o) => o.id === nextOpening({}, 'b'))!.side).toBe('b')
   })
 })

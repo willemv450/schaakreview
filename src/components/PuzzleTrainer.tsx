@@ -5,13 +5,15 @@ import { DEFAULT_STATS, getStats, saveStats, type PuzzleStats, type Settings } f
 import { PuzzleSolver } from './PuzzleSolver'
 
 /** Puzzels over één thema of opening. Geef een `key` mee met thema en kleur om opnieuw te beginnen. */
-export function PuzzleTrainer({ theme, side, children }: { theme: string; side: Settings['side']; children?: ReactNode }) {
+export function PuzzleTrainer({ theme, side, first, children }: { theme: string; side: Settings['side']; first?: string; children?: ReactNode }) {
   const [stats, setStats] = useState<PuzzleStats>(DEFAULT_STATS)
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [error, setError] = useState('')
   const [delta, setDelta] = useState<number | null>(null)
   const request = useRef(0)
   const statsRef = useRef(stats)
+  /** Een gekozen eerste puzzel, alleen de eerste keer. */
+  const firstRef = useRef(first)
 
   const next = useCallback(async () => {
     const mine = ++request.current
@@ -19,8 +21,9 @@ export function PuzzleTrainer({ theme, side, children }: { theme: string; side: 
     setDelta(null)
     setError('')
     try {
-      const found = await takePuzzle(theme, side, statsRef.current)
-      if (mine === request.current) setPuzzle(found)
+      const found = await takePuzzle(theme, side, statsRef.current, firstRef.current)
+      // Pas wissen als deze puzzel ook echt getoond wordt.
+      if (mine === request.current) { firstRef.current = undefined; setPuzzle(found) }
     } catch (e) {
       if (mine === request.current) setError(e instanceof TypeError ? t('The puzzles could not be loaded. Check your connection, or on the laptop whether the start window is still open.', 'De puzzels konden niet worden geladen. Controleer je verbinding, of op de laptop of het startvenster nog open staat.') : (e as Error).message)
     }

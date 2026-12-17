@@ -83,12 +83,17 @@ export function pickPuzzle(library: LibraryPuzzle[], theme: string, side: Settin
 
 let library: Promise<LibraryPuzzle[]> | null = null
 
-export async function takePuzzle(theme: string, side: Settings['side'], stats: PuzzleStats): Promise<Puzzle> {
+/** Met `id` krijg je die ene puzzel, bijvoorbeeld de puzzel die op de startpagina stond. */
+export async function takePuzzle(theme: string, side: Settings['side'], stats: PuzzleStats, id?: string): Promise<Puzzle> {
   library ??= fetch(`${import.meta.env.BASE_URL}puzzles.csv`).then(async (r) => {
     if (!r.ok) throw new Error(t('The puzzles could not be loaded.', 'De puzzels konden niet worden geladen.'))
     return parseLibrary(await r.text())
   })
-  try { return pickPuzzle(await library, theme, side, stats) } catch (e) { library = null; throw e }
+  try {
+    const all = await library
+    const wanted = id ? all.find((p) => p.id === id) : undefined
+    return wanted ? toPuzzle(wanted) : pickPuzzle(all, theme, side, stats)
+  } catch (e) { library = null; throw e }
 }
 
 export function applyResult(s: PuzzleStats, p: { id: string; rating?: number }, solved: boolean): PuzzleStats {

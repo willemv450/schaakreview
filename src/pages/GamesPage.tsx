@@ -1,44 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { cachedGames, colorOf, endReason, openingOf, resultOf, sides, syncGames, type Game, type Result } from '../lib/chesscom'
-import { locale, t, tr, type Text } from '../lib/i18n'
+import { colorOf, dayFormat, endReason, openingOf, RESULT, resultOf, sides, SPEED, speedName } from '../lib/chesscom'
+import { t, tr } from '../lib/i18n'
 import { getSummaries, type Settings, type Summary } from '../lib/store'
 import { Badge } from '../components/labels'
-
-export const SPEED: Record<string, Text> = { bullet: ['Bullet', 'Bullet'], blitz: ['Blitz', 'Blitz'], rapid: ['Rapid', 'Rapid'], daily: ['Daily', 'Dagelijks'] }
-export const RESULT: Record<Result, Text> = { win: ['Win', 'Winst'], loss: ['Loss', 'Verlies'], draw: ['Draw', 'Remise'] }
-export const speedName = (s: string) => (SPEED[s] ? tr(SPEED[s]) : s)
-const dayFormat = () => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
+import { useGames } from '../components/useGames'
 
 export function GamesPage({ settings: { username } }: { settings: Settings }) {
-  const [games, setGames] = useState<Game[] | null>(null)
+  const { games, syncing, error, retry } = useGames(username)
   const [summaries, setSummaries] = useState<Record<string, Summary>>({})
-  const [syncing, setSyncing] = useState(true)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
   const [speed, setSpeed] = useState('')
   const [result, setResult] = useState('')
   const [search, setSearch] = useState('')
   const [reviewedOnly, setReviewedOnly] = useState(false)
   const [shown, setShown] = useState(40)
 
-  useEffect(() => {
-    if (!username) return
-    const ctrl = new AbortController()
-    const live = () => !ctrl.signal.aborted
-    setSyncing(true)
-    setError('')
-    ;(async () => {
-      const [saved, cached] = await Promise.all([getSummaries(), cachedGames(username)])
-      if (!live()) return
-      setSummaries(saved)
-      if (cached.length) setGames(cached)
-      await syncGames(username, setGames, ctrl.signal)
-      if (live()) setGames((g) => g ?? [])
-    })()
-      .catch((e: Error) => { if (live()) setError(e instanceof TypeError ? t('chess.com cannot be reached. Check your internet connection.', 'chess.com is niet bereikbaar. Controleer je internetverbinding.') : e.message) })
-      .finally(() => { if (live()) setSyncing(false) })
-    return () => ctrl.abort()
-  }, [username, attempt])
+  useEffect(() => { getSummaries().then(setSummaries) }, [])
 
   const filtered = useMemo(() => (games ?? []).filter((g) => {
     const { me, them } = sides(g, username)
@@ -65,7 +41,7 @@ export function GamesPage({ settings: { username } }: { settings: Settings }) {
         <p className="muted" role="status">{syncing && username ? t('Fetching new games…', 'Nieuwe partijen ophalen…') : games ? t(`${games.length} games by ${username}`, `${games.length} partijen van ${username}`) : ''}</p>
       </div>
       {!username && <div className="notice"><p>{t('First enter your chess.com username, or restore a backup.', 'Vul eerst je gebruikersnaam van chess.com in, of zet een back-up terug.')}</p><a className="button primary" href="#/instellingen">{t('Go to Settings', 'Naar Instellingen')}</a></div>}
-      {error && <div className="notice"><p>{error}</p><button onClick={() => setAttempt((n) => n + 1)}>{t('Try again', 'Opnieuw proberen')}</button></div>}
+      {error && <div className="notice"><p>{error}</p><button onClick={retry}>{t('Try again', 'Opnieuw proberen')}</button></div>}
 
       {games && games.length > 0 && <>
         <section className="totals" aria-label={t('Summary of this selection', 'Samenvatting van deze selectie')}>

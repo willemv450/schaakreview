@@ -47,7 +47,7 @@ export function ReviewPage({ id, startPly, settings: { username, depth } }: { id
     return () => ctrl.abort()
   }, [id, username, depth, attempt])
 
-  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/">{t('Back to your games', 'Terug naar je partijen')}</a></div> : <p className="muted">{t('Loading game…', 'Partij laden…')}</p>}</div>
+  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/partijen">{t('Back to your games', 'Terug naar je partijen')}</a></div> : <p className="muted">{t('Loading game…', 'Partij laden…')}</p>}</div>
   return <Viewer {...{ game, review, progress, error, username, startPly }} redo={() => { setReview(null); setAttempt((n) => n + 1) }} />
 }
 

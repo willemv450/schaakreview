@@ -4,6 +4,8 @@ import { setLang, t, tr, type Text } from './lib/i18n'
 import { play, setSoundEnabled } from './lib/sound'
 import { DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
 import { GamesPage } from './pages/GamesPage'
+import { HomePage } from './pages/HomePage'
+import { InsightsPage } from './pages/InsightsPage'
 import { PuzzlesPage } from './pages/PuzzlesPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -13,10 +15,11 @@ const readRoute = () => location.hash.replace(/^#\/?/, '').split('/').map(decode
 
 interface Item { key: string; href: string; icon: IconName; text: Text; sub?: [href: string, text: Text][] }
 const MENU: Item[] = [
-  { key: 'partijen', href: '#/', icon: 'games', text: ['Games', 'Partijen'] },
+  { key: 'home', href: '#/', icon: 'home', text: ['Home', 'Start'] },
+  { key: 'partijen', href: '#/partijen', icon: 'games', text: ['Games', 'Partijen'] },
   { key: 'puzzels', href: '#/puzzels/fouten', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzels/fouten', ['My mistakes', 'Mijn fouten']], ['#/puzzels/lichess', ['At your level', 'Op jouw niveau']]] },
   { key: 'training', href: '#/training/openingen', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/openingen', ['Openings', 'Openingen']], ['#/training/middenspel', ['Middlegame', 'Middenspel']], ['#/training/eindspel', ['Endgame', 'Eindspel']]] },
-  { key: 'instellingen', href: '#/instellingen', icon: 'settings', text: ['Settings', 'Instellingen'] },
+  { key: 'insights', href: '#/insights', icon: 'insights', text: ['Insights', 'Inzichten'] },
 ]
 
 export function App() {
@@ -36,7 +39,7 @@ export function App() {
   if (!settings) return null
   setLang(settings.language)
   const [page, a = '', b] = route
-  const section = !page || page === 'partij' ? 'partijen' : page
+  const section = !page ? 'home' : page === 'partij' ? 'partijen' : page
   const here = `#/${page}/${a}`
 
   return (
@@ -51,19 +54,24 @@ export function App() {
             </div>
           ))}
         </nav>
-        <button className="sound" aria-pressed={settings.sound} onClick={() => {
-          const sound = !settings.sound
-          setSoundEnabled(sound)
-          play('move')
-          change({ ...settings, sound })
-        }}><Icon name={settings.sound ? 'sound' : 'mute'} /><span>{settings.sound ? t('Sound on', 'Geluid aan') : t('Sound off', 'Geluid uit')}</span></button>
+        <div className="sidebar-foot">
+          <a className="foot-item" href="#/instellingen" aria-current={section === 'instellingen' ? 'page' : undefined}><Icon name="settings" /><span>{t('Settings', 'Instellingen')}</span></a>
+          <button className="foot-item sound" aria-pressed={settings.sound} onClick={() => {
+            const sound = !settings.sound
+            setSoundEnabled(sound)
+            play('move')
+            change({ ...settings, sound })
+          }}><Icon name={settings.sound ? 'sound' : 'mute'} /><span>{settings.sound ? t('Sound on', 'Geluid aan') : t('Sound off', 'Geluid uit')}</span></button>
+        </div>
       </aside>
       <main>
         {page === 'partij' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
-          : page === 'puzzels' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'lichess' ? 'lichess' : 'fouten'} onlyGame={a === 'fouten' ? b : undefined} settings={settings} onChange={change} />
+          : page === 'puzzels' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'lichess' ? 'lichess' : 'fouten'} onlyGame={a === 'fouten' ? b : undefined} first={a === 'lichess' ? b : undefined} settings={settings} onChange={change} />
           : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />
           : page === 'instellingen' ? <SettingsPage settings={settings} onChange={change} />
-          : <GamesPage settings={settings} />}
+          : page === 'partijen' ? <GamesPage settings={settings} />
+          : page === 'insights' ? <InsightsPage />
+          : <HomePage settings={settings} />}
       </main>
     </div>
   )

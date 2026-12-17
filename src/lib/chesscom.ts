@@ -1,6 +1,6 @@
 import { get, set } from 'idb-keyval'
 import type { Color } from './analysis'
-import { t, tr, type Text } from './i18n'
+import { locale, t, tr, type Text } from './i18n'
 
 export interface Player { name: string; rating: number; result: string }
 export interface Game {
@@ -10,6 +10,11 @@ export interface Game {
   chesscom?: { white: number; black: number }
 }
 export type Result = 'win' | 'loss' | 'draw'
+
+export const SPEED: Record<string, Text> = { bullet: ['Bullet', 'Bullet'], blitz: ['Blitz', 'Blitz'], rapid: ['Rapid', 'Rapid'], daily: ['Daily', 'Dagelijks'] }
+export const RESULT: Record<Result, Text> = { win: ['Win', 'Winst'], loss: ['Loss', 'Verlies'], draw: ['Draw', 'Remise'] }
+export const speedName = (s: string) => (SPEED[s] ? tr(SPEED[s]) : s)
+export const dayFormat = () => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
 
 const DRAWS: Record<string, Text> = {
   agreed: ['agreed', 'remise afgesproken'], repetition: ['repetition', 'zetherhaling'], stalemate: ['stalemate', 'pat'], insufficient: ['insufficient material', 'te weinig materiaal'],
