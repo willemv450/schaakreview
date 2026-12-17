@@ -9,6 +9,8 @@ import type { MistakeProgress, PuzzleStats, Settings, Summary } from './store'
 export interface Puzzle {
   id: string
   fen: string
+  /** De stelling vóór de laatste zet van de tegenstander, om terug te kunnen bladeren. */
+  before?: string
   lastMove?: string
   /** Om en om: jouw zet, antwoord, jouw zet... */
   solution: string[]
@@ -65,7 +67,7 @@ export function toPuzzle(p: LibraryPuzzle): Puzzle {
   const [, fen, moves] = p.row.split(',')
   const [lastMove, ...solution] = moves.split(' ')
   return {
-    id: p.id, fen: applyUci(fen, lastMove).after, lastMove, solution, rating: p.rating, themes: p.themes,
+    id: p.id, fen: applyUci(fen, lastMove).after, before: fen, lastMove, solution, rating: p.rating, themes: p.themes,
     source: { text: ['View on Lichess', 'Bekijk op Lichess'], href: `https://lichess.org/training/${p.id}`, external: true },
   }
 }

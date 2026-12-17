@@ -99,3 +99,27 @@ export async function evaluateOnce(fen: string): Promise<PositionEval> {
   const engine = new Engine()
   try { return await engine.evaluate(fen, NODES.normaal) } finally { engine.stop() }
 }
+
+const remembered = new Map<string, PositionEval>()
+
+/** Meerdere stellingen na elkaar met één engine; eerder berekende stellingen komen uit het geheugen. */
+export async function evaluateMany(fens: string[], signal?: AbortSignal): Promise<PositionEval[]> {
+  const todo = [...new Set(fens.filter((f) => !remembered.has(f)))]
+  if (todo.length) {
+    signal?.throwIfAborted()
+    const engine = new Engine()
+    const stop = () => engine.stop()
+    signal?.addEventListener('abort', stop)
+    try {
+      for (const f of todo) {
+        const e = await engine.evaluate(f, NODES.normaal)
+        if (remembered.size > 300) remembered.delete(remembered.keys().next().value!)
+        remembered.set(f, e)
+      }
+    } finally {
+      signal?.removeEventListener('abort', stop)
+      engine.stop()
+    }
+  }
+  return fens.map((f) => remembered.get(f)!)
+}

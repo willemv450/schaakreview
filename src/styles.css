@@ -159,6 +159,16 @@ cg-board square.check { background: radial-gradient(#ee3d30 0, rgb(238 61 48 / .
 .panel { display: grid; gap: 1rem; min-width: 0; }
 .comment { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; display: grid; gap: .6rem; min-height: 150px; align-content: start; }
 .comment.ok { border-color: var(--win); } .comment.bad { border-color: var(--loss); }
+.puzzle-nav { margin-top: .6rem; }
+.puzzle-nav button, .puzzle-nav button:last-child { flex: 1; min-width: 44px; min-height: 44px; }
+.why { color: var(--text); line-height: 1.55; }
+.browsing { color: var(--accent); font-size: .92rem; }
+.solution { display: grid; gap: .4rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.solution h3 { margin: 0; font-size: .95rem; }
+.solution ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.solution li { display: grid; gap: .1rem; padding-left: .7rem; border-left: 3px solid var(--line); }
+.solution li.mine { border-left-color: var(--accent); }
+.solution li span { color: var(--muted); }
 .verdict-line { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .verdict-line b { font-size: 1.1rem; }
 .working { display: grid; gap: .6rem; background: var(--surface); border-radius: 12px; padding: 1rem; }

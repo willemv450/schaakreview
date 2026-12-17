@@ -4,7 +4,7 @@ import { applyUci, type ReviewMove } from './review'
 import { t, type Text } from './i18n'
 import { biggestWin, captureGain, VALUE } from './tactics'
 
-const PIECE: Record<PieceSymbol, Text> = {
+export const PIECE: Record<PieceSymbol, Text> = {
   p: ['the pawn', 'de pion'], n: ['the knight', 'het paard'], b: ['the bishop', 'de loper'], r: ['the rook', 'de toren'], q: ['the queen', 'de dame'], k: ['the king', 'de koning'],
 }
 const FIGURE: Record<string, string> = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' }
