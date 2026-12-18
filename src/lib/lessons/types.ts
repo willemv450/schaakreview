@@ -40,7 +40,8 @@ export interface Question extends Position {
 
 export interface Lesson {
   id: string
-  category: Category
+  /** 'openings' alleen voor de quiz bij een opening. */
+  category: Category | 'openings'
   name: Text
   /** Eén zin op de kaart. */
   idea: Text

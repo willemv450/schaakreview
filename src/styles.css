@@ -290,6 +290,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cards b { font-size: 1.08rem; }
 .cards a > :last-child:not(b) { margin-top: auto; }
 .known { display: inline-flex; align-items: center; gap: .3rem; color: var(--accent); font-weight: 600; }
+.button .known { margin-left: .5rem; }
 .known .icon { width: 18px; height: 18px; }
 .categories b { display: flex; align-items: center; gap: .55rem; }
 .categories b .icon { color: var(--accent); }
@@ -304,6 +305,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .answers button.rest { color: var(--muted); }
 .answers button.right { border-color: var(--win); }
 .answers button.wrong { border-color: var(--loss); }
+.plans ul { margin: .5rem 0 0; padding-left: 1.1rem; display: grid; gap: .4rem; }
 .variants { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .variants button { width: 100%; justify-content: space-between; text-align: left; gap: .75rem; }
 .variants button[aria-pressed=true] { border-color: var(--accent); }

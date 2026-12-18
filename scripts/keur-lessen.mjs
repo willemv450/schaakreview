@@ -1,4 +1,5 @@
-// Laat Stockfish elke stelling uit de lessen beoordelen en schrijft dat naar src/lib/lessons/evals.json.
+// Laat Stockfish elke stelling uit de lessen en de openingen beoordelen. De lessen gaan naar src/lib/lessons/evals.json,
+// de openingsvarianten naar src/lib/openings/evals.json (alleen voor `npm test`, niet voor de site zelf).
 // Gebruik: node scripts/keur-lessen.mjs          (alleen nieuwe stellingen)
 //          node scripts/keur-lessen.mjs alles    (alles opnieuw)
 // Toont daarna per les elke stap met het oordeel, en waarschuwt als de uitleg of de gevraagde zet niet klopt.
@@ -9,16 +10,24 @@ import { join } from 'node:path'
 import { Chess } from 'chess.js'
 import { createServer } from 'vite'
 
-const FILE = 'src/lib/lessons/evals.json', NODES = 1_000_000
+const LESSON_FILE = 'src/lib/lessons/evals.json', OPENING_FILE = 'src/lib/openings/evals.json'
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
 const { LESSONS, frames, claimHolds, lossOf } = await vite.ssrLoadModule('/src/lib/lessons/index.ts')
+const { OPENINGS, quizOf } = await vite.ssrLoadModule('/src/lib/openings/index.ts')
+const { openingItems, problems } = await vite.ssrLoadModule('/src/lib/openings/check.ts')
 const { scoreText, winFor } = await vite.ssrLoadModule('/src/lib/analysis.ts')
 await vite.close()
 
-const lessons = LESSONS.map((l) => ({ l, steps: frames(l.steps, l.side), quiz: frames(l.quiz, l.side) }))
-const needed = [...new Set(lessons.flatMap(({ steps, quiz }) => [...steps, ...quiz].flatMap((f) => [f.fen, ...f.goals])))]
-const old = process.argv[2] === 'alles' ? {} : JSON.parse(fs.readFileSync(FILE, 'utf8'))
+const lessons = [...LESSONS, ...OPENINGS.map(quizOf)].map((l) => ({ l, steps: frames(l.steps, l.side), quiz: frames(l.quiz, l.side) }))
+const items = openingItems()
+const inLessons = [...new Set(lessons.flatMap(({ steps, quiz }) => [...steps, ...quiz].flatMap((f) => [f.fen, ...f.goals])))]
+const inOpenings = [...new Set(items.flatMap((x) => [x.moves[0].before, ...x.moves.map((m) => m.after), ...(x.wrong ? [x.wrong.after] : [])]))]
+const load = (f) => (process.argv[2] !== 'alles' && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {})
+const old = { ...load(OPENING_FILE), ...load(LESSON_FILE) }
+const needed = [...new Set([...inLessons, ...inOpenings])]
 const evals = Object.fromEntries(needed.filter((f) => old[f]).map((f) => [f, old[f]]))
+// Een lesstelling krijgt meer rekentijd dan een zet onderweg in een variant.
+const nodes = new Map([...inOpenings.map((f) => [f, 400_000]), ...inLessons.map((f) => [f, 1_000_000])])
 const todo = needed.filter((f) => !evals[f])
 
 // De engine is CommonJS en dit project niet, dus draait hij vanuit een eigen tijdelijke map.
@@ -42,7 +51,7 @@ async function worker() {
     const chess = new Chess(fen), sign = chess.turn() === 'w' ? 1 : -1
     if (chess.isGameOver()) { evals[fen] = chess.isCheckmate() ? ['mate', 0] : ['cp', 0]; continue }
     let score
-    await ask(['ucinewgame', `position fen ${fen}`, `go nodes ${NODES}`], (l) => {
+    await ask(['ucinewgame', `position fen ${fen}`, `go nodes ${nodes.get(fen)}`], (l) => {
       const m = l.match(/ score (cp|mate) (-?\d+) (?!lowerbound|upperbound)/)
       if (m) score = [m[1], m[2] * sign || 0]
       const best = l.match(/^bestmove (\S+)/)
@@ -53,16 +62,18 @@ async function worker() {
   await new Promise((done) => { engine.on('exit', done); engine.stdin.write('quit\n') })
 }
 console.log(`${todo.length} van ${needed.length} stellingen beoordelen…`)
-await Promise.all(Array.from({ length: Math.max(1, Math.min(6, availableParallelism() - 2)) }, worker))
+await Promise.all(Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 3)) }, worker))
 fs.rmSync(dir, { recursive: true, force: true })
 
 function read(fen) { const [kind, value, best] = evals[fen]; return { score: { kind, value, winner: kind === 'mate' && !value ? (fen.split(' ')[1] === 'w' ? 'b' : 'w') : undefined }, best } }
 // Een stelling is nooit slechter dan na haar beste zet. Zag de engine een zet pas toen hij gespeeld was, dan telt dat oordeel.
-for (const f of lessons.flatMap(({ steps, quiz }) => [...steps, ...quiz])) for (const g of f.goals) {
-  if (winFor(read(g).score, f.turn) <= winFor(read(f.fen).score, f.turn) + 3) continue
-  evals[f.fen] = [...evals[g].slice(0, 2), new Chess(f.fen).moves({ verbose: true }).find((m) => m.after === g).lan]
+function lift(fen, after, turn) {
+  if (winFor(read(after).score, turn) <= winFor(read(fen).score, turn) + 3) return
+  evals[fen] = [...evals[after].slice(0, 2), new Chess(fen).moves({ verbose: true }).find((m) => m.after === after).lan]
 }
-fs.writeFileSync(FILE, '{\n' + needed.map((f) => `${JSON.stringify(f)}: ${JSON.stringify(evals[f])}`).join(',\n') + '\n}\n')
+for (const f of lessons.flatMap(({ steps, quiz }) => [...steps, ...quiz])) for (const g of f.goals) lift(f.fen, g, f.turn)
+for (const x of items) for (const m of [...x.moves].reverse()) lift(m.before, m.after, m.before.split(' ')[1])
+for (const [file, fens] of [[LESSON_FILE, inLessons], [OPENING_FILE, inOpenings]]) fs.writeFileSync(file, '{\n' + fens.map((f) => `${JSON.stringify(f)}: ${JSON.stringify(evals[f])}`).join(',\n') + '\n}\n')
 
 const san = (fen, uci) => (uci ? new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san : '-')
 let warnings = 0
@@ -79,5 +90,13 @@ for (const { l, steps, quiz } of lessons) {
     warnings += notes.length
     console.log(`  ${part} ${i + 1}: ${scoreText(score).padStart(5)}  beste ${san(fs_[i].fen, best).padEnd(7)}${s.claim ? ` uitleg ${s.claim.padEnd(2)}` : ''}${asked ? ` gevraagd ${asked}` : ''} ${notes.join(' ')}`)
   })
+}
+const cost = (m) => lossOf(read(m.before).score, read(m.after).score, m.before.split(' ')[1])
+for (const x of items) {
+  const { o, line, trap, moves, last, wrong } = x, notes = problems(x, (f) => read(f).score).map((n) => `LET OP: ${n}`)
+  for (const m of moves) if (notes.some((n) => n.startsWith(`LET OP: ${m.san} kost`))) notes.push(`beter ${san(m.before, read(m.before).best)}`)
+  warnings += notes.length
+  const slips = moves.filter((m) => m.before.split(' ')[1] !== o.side && cost(m) > 8).map((m) => `${m.san} (-${cost(m).toFixed(0)}%)`)
+  console.log(`${trap ? 'valkuil' : 'variant'} ${o.id} / ${line.name[1]}: einde ${scoreText(read(last.after).score)}${wrong ? `, fout ${wrong.san} ${scoreText(read(wrong.after).score)}` : ''}${slips.length ? `, fout tegenstander ${slips.join(', ')}` : ''} ${notes.join(', ')}`)
 }
 console.log(`\n${warnings ? `${warnings} punt(en) om na te kijken` : 'Alles klopt met Stockfish'}`)

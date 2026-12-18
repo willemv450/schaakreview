@@ -58,7 +58,11 @@ export interface Insights {
 }
 
 /** De training die bij een chess.com-opening hoort, voor jouw kleur. */
-export const trainingFor = (name: string, color: Color) => OPENINGS.find((o) => o.side === color && o.match.test(name))?.id
+export function trainingFor(name: string, color: Color) {
+  const fits = OPENINGS.filter((o) => o.side === color && o.match.test(name))
+  // Een opening met eigen beginzetten is preciezer dan de brede namen.
+  return (fits.find((o) => o.first) ?? fits[0])?.id
+}
 
 export function insights(games: Game[], summaries: Record<string, Summary>, username: string): Insights {
   const overall = tally(games, username)

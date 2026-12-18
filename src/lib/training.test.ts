@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { checkGoal, ENDGAMES, flipFen, outcomeOf, startFen } from './endgames'
-import { OPENINGS, parseLine } from './openings'
+import { itemsOf, OPENINGS, parseLine } from './openings'
 import { soundFor } from './sound'
 
 describe('openingen', () => {
-  const lines = OPENINGS.flatMap((o) => o.lines.map((l) => [o.name, l.name, o.side, l.moves] as const))
+  const lines = OPENINGS.flatMap((o) => itemsOf(o).map(({ line: l }) => [o.name[1], l.name[1], o.side, l.moves] as const))
   it.each(lines)('%s: %s is speelbaar en eindigt met jouw zet', (_o, _l, side, text) => {
     const moves = parseLine(text)
     const mine = moves.filter((m) => m.before.split(' ')[1] === side)

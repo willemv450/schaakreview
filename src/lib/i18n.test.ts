@@ -4,7 +4,7 @@ import { LABEL_INFO } from '../components/labels'
 import { ENDGAMES, LEVEL } from './endgames'
 import { lang, locale, setLang, t, tr, type Text } from './i18n'
 import { CATEGORIES, LESSONS } from './lessons'
-import { OPENINGS, parseLine } from './openings'
+import { itemsOf, OPENINGS, parseLine } from './openings'
 import { SETS, THEMES } from './puzzles'
 import { SAYINGS } from './tyrone'
 import { DEFAULT_SETTINGS, parseBackup } from './store'
@@ -20,9 +20,9 @@ const ENGLISH_SAN = /\b[NBRQ][a-h]?x?[a-h][1-8]/
 
 /** Zetten tussen [haken] toont het scherm als stuksymbool, dus die tellen niet mee als taal. */
 const plain = (x: Text): Text => [x[0].replace(/\[[^\]]+\]/g, ''), x[1].replace(/\[[^\]]+\]/g, '')]
-const notes = OPENINGS.flatMap((o) => o.lines.flatMap((l) => parseLine(l.moves).flatMap((m) => (m.note ? [m.note] : []))))
+const notes = OPENINGS.flatMap((o) => itemsOf(o).flatMap(({ line }) => parseLine(line.moves).flatMap((m) => (m.note ? [m.note] : []))))
 const texts: [string, Text][] = [
-  ...OPENINGS.flatMap((o): [string, Text][] => [[`opening ${o.id}`, o.name], [`idea ${o.id}`, o.idea], ...o.lines.map((l): [string, Text] => [`line ${o.id}`, l.name])]),
+  ...OPENINGS.flatMap((o): [string, Text][] => [[`opening ${o.id}`, o.name], [`idea ${o.id}`, o.idea], ...o.plans.map((p): [string, Text] => [`plan ${o.id}`, p]), ...itemsOf(o).map((x): [string, Text] => [x.key, x.line.name])]),
   ...notes.map((n): [string, Text] => ['note', n]),
   ...ENDGAMES.flatMap((e): [string, Text][] => [[`endgame ${e.id}`, e.name], ...e.tips.map((tip): [string, Text] => [`tip ${e.id}`, tip])]),
   ...CATEGORIES.flatMap(([id, name, idea]): [string, Text][] => [[`categorie ${id}`, name], [`categorie ${id}`, idea]]),
