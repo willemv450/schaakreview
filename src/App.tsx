@@ -6,6 +6,7 @@ import { play, setSoundEnabled } from './lib/sound'
 import { DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
 import { GamesPage } from './pages/GamesPage'
 import { HomePage } from './pages/HomePage'
+import { LessonsPage } from './pages/LessonsPage'
 import { InsightsPage } from './pages/InsightsPage'
 import { PuzzlesPage } from './pages/PuzzlesPage'
 import { ReviewPage } from './pages/ReviewPage'
@@ -19,7 +20,7 @@ const MENU: Item[] = [
   { key: 'home', href: '#/', icon: 'home', text: ['Home', 'Start'] },
   { key: 'partijen', href: '#/partijen', icon: 'games', text: ['Games', 'Partijen'] },
   { key: 'puzzels', href: '#/puzzels/fouten', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzels/fouten', ['My mistakes', 'Mijn fouten'], 'mistakes'], ['#/puzzels/lichess', ['At your level', 'Op jouw niveau'], 'level']] },
-  { key: 'training', href: '#/training/openingen', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/openingen', ['Openings', 'Openingen'], 'openings'], ['#/training/middenspel', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/eindspel', ['Endgame', 'Eindspel'], 'endgame']] },
+  { key: 'training', href: '#/lessen', icon: 'training', text: ['Training', 'Training'], sub: [['#/lessen', ['Lessons', 'Lessen'], 'lessons'], ['#/training/middenspel', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/eindspel', ['Endgame', 'Eindspel'], 'endgame']] },
   { key: 'insights', href: '#/insights', icon: 'insights', text: ['Insights', 'Inzichten'] },
 ]
 
@@ -41,8 +42,9 @@ export function App() {
   setLang(settings.language)
   setJokes(settings.jokes)
   const [page, a = '', b] = route
-  const section = !page ? 'home' : page === 'partij' ? 'partijen' : page
-  const here = `#/${page}/${a}`
+  const section = !page ? 'home' : page === 'partij' ? 'partijen' : page === 'lessen' ? 'training' : page
+  // De openingen horen bij de lessen, maar houden hun oude adres.
+  const here = page === 'lessen' || (page === 'training' && a === 'openingen') ? '#/lessen' : `#/${page}/${a}`
 
   return (
     <div className="shell">
@@ -69,6 +71,7 @@ export function App() {
       <main>
         {page === 'partij' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
           : page === 'puzzels' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'lichess' ? 'lichess' : 'fouten'} onlyGame={a === 'fouten' ? b : undefined} first={a === 'lichess' ? b : undefined} settings={settings} onChange={change} />
+          : page === 'lessen' ? <LessonsPage category={a} item={b} settings={settings} />
           : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />
           : page === 'instellingen' ? <SettingsPage settings={settings} onChange={change} />
           : page === 'partijen' ? <GamesPage settings={settings} />

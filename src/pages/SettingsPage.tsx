@@ -79,8 +79,8 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
       </fieldset>
       <section>
         <h2>{t('Backup', 'Back-up')}</h2>
-        <p className="muted">{t('Your reviews and puzzle progress are stored only in this browser. Download a backup to keep them or to take them to another device.',
-          'Je reviews en puzzelvoortgang staan alleen in deze browser. Download een back-up om ze te bewaren of mee te nemen naar een ander apparaat.')}</p>
+        <p className="muted">{t('Your reviews, lessons and puzzle progress are stored only in this browser. Download a backup to keep them or to take them to another device.',
+          'Je reviews, lessen en puzzelvoortgang staan alleen in deze browser. Download een back-up om ze te bewaren of mee te nemen naar een ander apparaat.')}</p>
         <div className="actions">
           <button onClick={download}>{t('Download backup', 'Back-up downloaden')}</button>
           <label className="button">{t('Restore backup', 'Back-up terugzetten')}<input className="sr" type="file" accept=".json,application/json" onChange={(e) => { restore(e.target.files?.[0]); e.target.value = '' }} /></label>

@@ -1,6 +1,7 @@
 import { entries, get, set, update } from 'idb-keyval'
 import type { Color, Label } from './analysis'
 import { t, type Lang } from './i18n'
+import type { LessonState, LessonStates } from './lessons/types'
 import type { GameReview } from './review'
 
 /** Alles staat in IndexedDB van deze browser. */
@@ -51,9 +52,16 @@ export const getTrainingProgress = async () => ({
 export const recordProgress = (key: 'openingProgress' | 'endgameProgress', id: string) =>
   update<Progress>(key, (old = {}) => ({ ...old, [id]: (old[id] ?? 0) + 1 }))
 
-const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress)$/
+export const mergeLesson = (old: LessonState = {}, change: LessonState): LessonState =>
+  ({ ...old, ...change, ...(change.score !== undefined && { score: Math.max(change.score, old.score ?? 0) }) })
+export const getLessons = async () => (await get<LessonStates>('lessonProgress')) ?? {}
+/** Werkt één les bij. De beste quizscore blijft staan, ook als je de les nog eens doet. */
+export const saveLesson = (id: string, change: LessonState) =>
+  update<LessonStates>('lessonProgress', (old = {}) => ({ ...old, [id]: mergeLesson(old[id], change) }))
+
+const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress)$/
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
-const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress']
+const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress']
 
 export async function exportBackup(): Promise<string> {
   const data = Object.fromEntries((await entries()).filter(([k]) => BACKUP_KEY.test(String(k))))

@@ -1,0 +1,34 @@
+import type { Lesson } from './types'
+
+// De zetten zijn in twee onafhankelijke bronnen nagekeken (Engelse en Franse Wikipedia). De uitleg is van onszelf.
+export const MASTERS: Lesson[] = [
+  {
+    id: 'opera-game', category: 'masters', side: 'w', name: ['Morphy’s opera game', 'De operapartij van Morphy'],
+    idea: ['Paris, 1858. Every piece joins in, and the king stays in the middle too long.', 'Parijs, 1858. Elk stuk doet mee, en de koning blijft te lang in het midden.'],
+    steps: [
+      { fen: 'start', moves: 'e4 e5 Nf3 d6 d4 Bg4', marks: 'R:g4f3', text: ['Paris, 1858, at the opera. Paul Morphy plays White against the Duke of Brunswick and Count Isouard, who decide on their moves together.', 'Parijs, 1858, in de opera. Paul Morphy speelt met wit tegen de hertog van Brunswijk en graaf Isouard, die samen over hun zetten beslissen.'] },
+      { marks: 'R:d6e5 Y:e5', claim: 'w', text: ['Black pinned the knight, but that is too slow here and White is better already. Which capture shows why?', 'Zwart pende het paard, maar dat is hier te traag en wit staat nu al beter. Welke slagzet laat zien waarom?'],
+        ask: { move: 'dxe5', good: ['If Black takes back at once, the queens come off and e5 falls. So Black has to give up the bishop first.', 'Slaat zwart meteen terug, dan gaan de dames eraf en valt e5. Dus moet zwart eerst zijn loper geven.'] } },
+      { moves: 'Bxf3 Qxf3 dxe5 Bc4 Nf6', marks: 'G:c4f7 G:f3f7', text: ['White has two pieces out and looks at f7. One queen move now attacks two weak spots at once.', 'Wit heeft twee stukken in het spel en kijkt naar f7. Eén damezet valt nu twee zwakke plekken tegelijk aan.'],
+        ask: { move: 'Qb3', good: ['f7 and b7 are both under fire, and Black cannot cover everything.', 'f7 en b7 liggen allebei onder vuur, en zwart kan niet alles dekken.'] } },
+      { moves: 'Qe7 Nc3', marks: 'G:b1c3 Y:b7', claim: 'w', text: ['Morphy leaves the pawn on b7 alone, because Black would trade queens with [Qb4+]. Stockfish would have taken it, but this is good too: one more piece joins in.', 'Morphy laat pion b7 staan, want zwart zou dan met [Qb4+] de dames ruilen. Stockfish had hem wel gepakt, maar dit is ook goed: er doet weer een stuk mee.'] },
+      { moves: 'c6 Bg5 b5', marks: 'R:b5c4 Y:e8', text: ['Black chases the bishop with a pawn while his own king is still in the middle. Retreat, or something better?', 'Zwart jaagt de loper op met een pion, terwijl zijn eigen koning nog in het midden staat. Terug, of weet je iets beters?'],
+        ask: { move: 'Nxb5', good: ['A knight for two pawns, and all lines to the king open up. Against an undeveloped position that is a bargain.', 'Een paard voor twee pionnen, en alle lijnen naar de koning gaan open. Tegen een onontwikkelde stelling is dat een koopje.'] } },
+      { moves: 'cxb5 Bxb5+ Nbd7', marks: 'G:b5e8 G:g5e7 Y:d7 Y:f6', claim: 'w+', text: ['Both black knights are pinned and White is winning. Which move brings a rook to the open file and makes your king safe in one go?', 'Beide zwarte paarden zijn gepend en wit staat gewonnen. Welke zet brengt in één keer een toren op de open lijn en je koning in veiligheid?'],
+        ask: { move: 'O-O-O', good: ['The rook attacks d7 straight away. That pinned knight is the target now.', 'De toren valt meteen d7 aan. Dat gepende paard is nu het doelwit.'] } },
+      { moves: 'Rd8', marks: 'R:d8d7 Y:d7', text: ['Black guards d7 once more. Do you build up slowly, or keep the pressure on?', 'Zwart dekt d7 nog een keer. Bouw je rustig op, of houd je de druk erop?'],
+        ask: { move: 'Rxd7', good: ['A rook for a knight. The point is that your other rook takes over right away, while Black’s stays asleep on h8.', 'Een toren voor een paard. Het punt is dat je andere toren het meteen overneemt, terwijl die van zwart op h8 blijft slapen.'] } },
+      { moves: 'Rxd7 Rd1 Qe6', marks: 'G:d1d7 R:f8 R:h8', claim: 'w+', text: ['Every white piece plays, while the bishop on f8 and the rook on h8 never moved. White is winning, even with less material.', 'Elk wit stuk doet mee, terwijl de loper op f8 en de toren op h8 nooit hebben gezet. Wit staat gewonnen, zelfs met minder materiaal.'] },
+      { moves: 'Bxd7+ Nxd7', marks: 'Y:b8 Y:d8 R:d7', text: ['Now the famous one. The knight on d7 guards b8 and blocks the d-file: how do you deflect it?', 'Nu de beroemde zet. Het paard op d7 bewaakt b8 en verspert de d-lijn: hoe lok je het weg?'],
+        ask: { move: 'Qb8+', good: ['The queen! Black has to take with the knight, and the d-file is open.', 'De dame! Zwart moet met het paard slaan, en de d-lijn is open.'] } },
+      { moves: 'Nxb8', marks: 'Y:d8 B:g5d8', text: ['Only a rook and a bishop left. It is enough.', 'Alleen nog een toren en een loper. Het is genoeg.'],
+        ask: { move: 'Rd8#', good: ['Mate on move seventeen, with the last two pieces.', 'Mat op zet zeventien, met de laatste twee stukken.'] } },
+      { marks: 'G:d8 G:g5 R:f8 R:h8', claim: 'w+', text: ['What you take with you: bring out your pieces, get castled, and open lines while the other king is still in the middle.', 'Wat je hiervan meeneemt: breng je stukken in het spel, rokeer, en open lijnen zolang de andere koning nog in het midden staat.'] },
+    ],
+    quiz: [
+      { fen: 'start', moves: 'e4 e5 Nf3 d6 d4 Bg4 dxe5 dxe5', text: ['Suppose Black had taken back on e5 at once. What wins a pawn?', 'Stel dat zwart meteen op e5 had teruggeslagen. Wat wint een pion?'], move: 'Qxd8+', why: ['The king takes back, and the knight on f3 is no longer pinned: it takes on e5.', 'De koning slaat terug, en het paard op f3 is niet meer gepend: het slaat op e5.'] },
+      { fen: 'start', moves: 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5', text: ['Why can White sacrifice a knight here?', 'Waarom kan wit hier een paard offeren?'], options: [['Black has no pieces left', 'Zwart heeft geen stukken meer'], ['Black’s king is in the middle and the pieces are not out', 'De zwarte koning staat in het midden en de stukken doen nog niet mee'], ['White wants a draw', 'Wit wil remise']], right: 1, why: ['A sacrifice opens lines. That only pays if your pieces get there first, and here they do.', 'Een offer opent lijnen. Dat loont alleen als jouw stukken er als eerste zijn, en dat is hier zo.'] },
+      { fen: 'start', moves: 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6', text: ['Which two black pieces never moved in the whole game?', 'Welke twee zwarte stukken hebben de hele partij niet gezet?'], options: [['The queen and a knight', 'De dame en een paard'], ['The rook on d7 and the knight on f6', 'De toren op d7 en het paard op f6'], ['The bishop on f8 and the rook on h8', 'De loper op f8 en de toren op h8']], right: 2, why: ['In fact White attacked with everything against half an army.', 'Eigenlijk viel wit met alles aan tegen een half leger.'] },
+    ],
+  },
+]

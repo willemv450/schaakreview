@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cachedGames, colorOf, dayFormat, RESULT, resultOf, sides, speedName, type Game } from '../lib/chesscom'
 import { t, tr } from '../lib/i18n'
+import { LESSONS, nextLesson, type LessonStates } from '../lib/lessons'
 import { mistakePuzzles, takePuzzle, type Puzzle } from '../lib/puzzles'
 import { lessonProgress, mainTimeClass, nextOpening, ratingSeries, type RatingPoint } from '../lib/stats'
-import { getProgress, getStats, getSummaries, getTrainingProgress, type MistakeProgress, type Progress, type PuzzleStats, type Settings, type Summary } from '../lib/store'
+import { getLessons, getProgress, getStats, getSummaries, getTrainingProgress, type MistakeProgress, type Progress, type PuzzleStats, type Settings, type Summary } from '../lib/store'
 import { Icon, type IconName } from '../components/Icon'
 import { MiniBoard } from '../components/MiniBoard'
 import { useGames } from '../components/useGames'
 
 const DAY = 86_400_000
 
-interface Saved { summaries: Record<string, Summary>; stats: PuzzleStats; mistakes: MistakeProgress; openings: Progress; endgames: Progress }
+interface Saved { summaries: Record<string, Summary>; stats: PuzzleStats; mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates }
 
 export function HomePage({ settings }: { settings: Settings }) {
   const { username } = settings
@@ -18,8 +19,8 @@ export function HomePage({ settings }: { settings: Settings }) {
   const [saved, setSaved] = useState<Saved | null>(null)
 
   useEffect(() => {
-    Promise.all([getSummaries(), getStats(), getProgress(), getTrainingProgress()])
-      .then(([summaries, stats, mistakes, training]) => setSaved({ summaries, stats, mistakes, ...training }))
+    Promise.all([getSummaries(), getStats(), getProgress(), getTrainingProgress(), getLessons()])
+      .then(([summaries, stats, mistakes, training, lessons]) => setSaved({ summaries, stats, mistakes, ...training, lessons }))
   }, [])
 
   return (
@@ -132,6 +133,7 @@ function PuzzleCard({ settings, saved }: { settings: Settings; saved: Saved | nu
 function LessonCard({ settings, saved }: { settings: Settings; saved: Saved | null }) {
   const p = saved && lessonProgress(saved.openings, saved.endgames)
   const next = saved && nextOpening(saved.openings, settings.side)
+  const lesson = saved && nextLesson(saved.lessons)
   const bar = (name: string, href: string, done: number, total: number, unit: string) => (
     <a className="lesson" href={href}>
       <span><b>{name}</b><span className="muted">{done} {t('of', 'van')} {total} {unit}</span></span>
@@ -139,9 +141,12 @@ function LessonCard({ settings, saved }: { settings: Settings; saved: Saved | nu
     </a>
   )
   return (
-    <Card icon="training" title={t('Lesson Center', 'Lescentrum')} actions={
-      <a className="button primary" href={next ? `#/training/openingen/${next}` : '#/training/openingen'}>{t('Continue with openings', 'Verder met openingen')}</a>}>
+    <Card icon="training" title={t('Lesson Center', 'Lescentrum')} actions={<>
+      {lesson && <a className="button primary" href={`#/lessen/${lesson.category}/${lesson.id}`}>{saved.lessons[lesson.id]?.step ? t('Continue', 'Verder') : t('Start', 'Begin')}: {tr(lesson.name)}</a>}
+      <a className="button" href={next ? `#/training/openingen/${next}` : '#/training/openingen'}>{t('Continue with openings', 'Verder met openingen')}</a>
+    </>}>
       {!p ? <p className="muted">{t('Loading…', 'Laden…')}</p> : <div className="lessons">
+        {bar(t('Lessons', 'Lessen'), '#/lessen', LESSONS.filter((l) => saved.lessons[l.id]?.doneAt).length, LESSONS.length, t('lessons done', 'lessen klaar'))}
         {bar(t('Openings', 'Openingen'), '#/training/openingen', p.lines.done, p.lines.total, t('lines learned', 'varianten geleerd'))}
         {bar(t('Endgame', 'Eindspel'), '#/training/eindspel', p.endgames.done, p.endgames.total, t('endgames completed', 'eindspelen gelukt'))}
         <a className="lesson" href="#/training/middenspel">

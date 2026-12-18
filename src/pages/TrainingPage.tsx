@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon'
 import { OpeningTrainer } from '../components/OpeningTrainer'
 import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { SideSwitch } from '../components/SideSwitch'
+import { TrainingTabs } from '../components/TrainingTabs'
 import type { Color } from '../lib/analysis'
 import { cachedGames, colorOf, resultOf, sides, type Game } from '../lib/chesscom'
 import { ENDGAMES, LEVEL } from '../lib/endgames'
@@ -48,12 +49,10 @@ export function TrainingPage({ phase: raw, item, settings, onChange }: Props) {
   return (
     <div className="page">
       <div className="heading">
-        <h1>{phaseName(phase)}</h1>
+        <div>{phase === 'openingen' && <a className="back" href="#/lessen">← {t('Lessons', 'Lessen')}</a>}<h1>{phaseName(phase)}</h1></div>
         <SideSwitch settings={settings} onChange={onChange} />
       </div>
-      <nav className="tabs phases" aria-label={t('Game phase', 'Spelfase')}>
-        {PHASES.map(([id, name]) => <a key={id} href={`#/training/${id}`} aria-current={phase === id ? 'page' : undefined}>{tr(name)}</a>)}
-      </nav>
+      {phase !== 'openingen' && <TrainingTabs current={phase} />}
 
       {phase === 'openingen'
         ? <OpeningList side={settings.side} games={games} username={settings.username} progress={progress.openings} />

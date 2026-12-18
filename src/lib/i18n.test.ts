@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { LABEL_INFO } from '../components/labels'
 import { ENDGAMES, LEVEL } from './endgames'
 import { lang, locale, setLang, t, tr, type Text } from './i18n'
+import { CATEGORIES, LESSONS } from './lessons'
 import { OPENINGS, parseLine } from './openings'
 import { SETS, THEMES } from './puzzles'
 import { SAYINGS } from './tyrone'
@@ -17,11 +18,19 @@ const ENGLISH = /\b(the|you|your|and|with|move|moves|piece|white|black|king|quee
 const DUTCH_SAN = /\b[PLTD][a-h]?x?[a-h][1-8]/
 const ENGLISH_SAN = /\b[NBRQ][a-h]?x?[a-h][1-8]/
 
+/** Zetten tussen [haken] toont het scherm als stuksymbool, dus die tellen niet mee als taal. */
+const plain = (x: Text): Text => [x[0].replace(/\[[^\]]+\]/g, ''), x[1].replace(/\[[^\]]+\]/g, '')]
 const notes = OPENINGS.flatMap((o) => o.lines.flatMap((l) => parseLine(l.moves).flatMap((m) => (m.note ? [m.note] : []))))
 const texts: [string, Text][] = [
   ...OPENINGS.flatMap((o): [string, Text][] => [[`opening ${o.id}`, o.name], [`idea ${o.id}`, o.idea], ...o.lines.map((l): [string, Text] => [`line ${o.id}`, l.name])]),
   ...notes.map((n): [string, Text] => ['note', n]),
   ...ENDGAMES.flatMap((e): [string, Text][] => [[`endgame ${e.id}`, e.name], ...e.tips.map((tip): [string, Text] => [`tip ${e.id}`, tip])]),
+  ...CATEGORIES.flatMap(([id, name, idea]): [string, Text][] => [[`categorie ${id}`, name], [`categorie ${id}`, idea]]),
+  ...LESSONS.flatMap((l): [string, Text][] => [
+    [`les ${l.id}`, l.name], [`les ${l.id}`, l.idea],
+    ...l.steps.flatMap((s): [string, Text][] => [[`stap ${l.id}`, plain(s.text)], ...(s.ask ? [[`antwoord ${l.id}`, plain(s.ask.good)] as [string, Text]] : [])]),
+    ...l.quiz.flatMap((q): [string, Text][] => [[`vraag ${l.id}`, plain(q.text)], [`waarom ${l.id}`, plain(q.why)], ...(q.options ?? []).filter((o) => o[0][0] !== '[').map((o): [string, Text] => [`keuze ${l.id}`, o])]),
+  ]),
   ...Object.values(LEVEL).map((l): [string, Text] => ['level', l]),
   ...THEMES.map(([id, name]): [string, Text] => [`theme ${id}`, name]),
   ...[...SETS.middenspel, ...SETS.eindspel].flatMap(([id, name, text]): [string, Text][] => [[`set ${id}`, name], [`set ${id}`, text]]),
