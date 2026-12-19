@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLang, tr } from './i18n'
-import { createPicker, MOOD, SAYINGS, setJokes, type Moment } from './tyrone'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Avatar } from '../components/Tyrone'
+import { createPicker, MOOD, MOODS, reviewMood, SAYINGS, setJokes, type Moment } from './tyrone'
 
 afterEach(() => { setJokes(true); setLang('en') })
 
@@ -16,7 +19,27 @@ describe('uitspraken van Tyrone', () => {
   })
   it('heeft voor elk moment een gezicht', () => {
     expect(Object.keys(MOOD).sort()).toEqual([...MOMENTS].sort())
-    expect([MOOD.blunder, MOOD.good, MOOD.hint, MOOD.brilliant]).toEqual(['upset', 'happy', 'thinking', 'surprised'])
+    expect([MOOD.blunder, MOOD.brilliant, MOOD.good, MOOD.hint, MOOD.solved, MOOD.wrong]).toEqual(['shocked', 'amazed', 'happy', 'wink', 'cheering', 'disappointed'])
+  })
+  it('heeft minstens acht gezichten die er allemaal anders uitzien', () => {
+    expect(MOODS.length).toBeGreaterThanOrEqual(8)
+    expect(new Set(MOODS.map((mood) => renderToStaticMarkup(createElement(Avatar, { mood })))).size).toBe(MOODS.length)
+  })
+  it('gebruikt elk gezicht behalve denkend en trots bij een vast moment', () => {
+    const used = new Set(Object.values(MOOD))
+    expect(MOODS.filter((m) => !used.has(m)).sort()).toEqual(['proud', 'thinking'])
+  })
+  it('kijkt in de review passend bij de zet, ook bij die van je tegenstander', () => {
+    expect(reviewMood('great', true, 'good', false)).toBe('proud')
+    expect(reviewMood('best', true, 'good', false)).toBe('happy')
+    expect(reviewMood('blunder', true, 'blunder', false)).toBe('shocked')
+    expect(reviewMood('brilliant', true, 'brilliant', false)).toBe('amazed')
+    expect(reviewMood('inaccuracy', true, null, false)).toBe('thinking')
+    expect(reviewMood('good', true, null, false)).toBe('happy')
+    expect(reviewMood('blunder', false, null, false)).toBe('amazed')
+    expect(reviewMood('best', false, null, false)).toBe('thinking')
+    // Je tegenstander zet je mat: dan staat hij niet blij te kijken.
+    expect(reviewMood('best', false, null, true)).toBe('disappointed')
   })
   it('kiest bij hetzelfde moment en dezelfde puzzel steeds dezelfde uitspraak', () => {
     const pick = createPicker()

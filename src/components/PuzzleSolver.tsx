@@ -51,6 +51,8 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
   const [explaining, setExplaining] = useState(false)
   const [focus, setFocus] = useState<'better' | 'played' | null>(null)
   const [clean, setClean] = useState(true)
+  /** De oplossing is getoond in plaats van zelf gevonden. */
+  const [revealed, setRevealed] = useState(false)
   const [revision, setRevision] = useState(0)
   const reported = useRef(false)
   const alive = useRef(true)
@@ -220,6 +222,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
       rest.push({ fen, last: uci })
     }
     setHistory((h) => [...h, ...rest])
+    setRevealed(true)
     setStep(puzzle.solution.length)
     setMessage(t(`The solution was ${sans.join(' ')}.`, `De oplossing was ${sans.join(' ')}.`))
     setPhase('done')
@@ -238,19 +241,20 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
         const s = steps![stepAt]
         return { mood: s.mine ? 'happy' : 'thinking', title: s.label, tag: s.mine ? ideaName(s.kind, s.mateIn) : null, text: s.text ?? loading(), marks: s.marks }
       }
-      if (compared) return { mood: focus === 'better' ? 'happy' : 'upset', title: `${focus === 'better' ? t('Better', 'Beter') : t('In the game', 'In de partij')}: ${compared.label}`, text: compared.text, note: compared.note, marks: compared.marks }
+      if (compared) return { mood: focus === 'better' ? 'happy' : 'disappointed', title: `${focus === 'better' ? t('Better', 'Beter') : t('In the game', 'In de partij')}: ${compared.label}`, text: compared.text, note: compared.note, marks: compared.marks }
       if (!live) return { mood: 'thinking', title: t('The starting position', 'De beginstelling'), text: t('Use the arrows or tap a step to see each move explained.', 'Gebruik de pijltjes of tik op een stap voor de uitleg per zet.'), marks: [] }
       const tag = puzzleIdea(puzzle.themes) ?? good?.idea ?? null
       const text = good?.text || (puzzle.mistake ? t('Tap the better move or your own move below to see it on the board.', 'Tik hieronder op de betere zet of op je eigen zet om hem op het bord te zien.')
         : t('Tap a step below to see each move explained.', 'Tik hieronder op een stap voor de uitleg per zet.'))
-      return { mood: clean ? 'happy' : 'thinking', title: message, tag, text, note: good?.note, tone: clean ? 'ok' : '',
+      const mood = clean ? MOOD[good?.moment === 'mate' ? 'mate' : 'solved'] : revealed ? 'disappointed' : 'happy'
+      return { mood, title: message, tag, text, note: good?.note, tone: clean ? 'ok' : '',
         joke: clean ? saying(good?.moment === 'mate' ? 'mate' : 'solved', puzzle.id) : null, marks: good && at === good.at ? good.marks : [] }
     }
     if (!live) return { mood: 'thinking', title: t('You are looking at an earlier position.', 'Je bekijkt een eerdere stelling.'), text: t('Go forward to continue.', 'Ga vooruit om verder te spelen.'), marks: [] }
     if (phase === 'wrong' && wrong) return { mood: MOOD[wrong.moment], title: message, text: wrong.text, tone: 'bad', joke: wrong.text === loading() ? null : saying(wrong.moment, `${puzzle.id}:${tries}`), marks: wrong.marks }
     if (phase === 'checking') return { mood: 'thinking', title: puzzle.mistake ? t('Checking…', 'Even nakijken…') : t('Let’s see…', 'Eens kijken…'), marks: [] }
-    if (hint > 0) return { mood: 'thinking', title: t('Hint', 'Hint'), text: hintWords(current.fen, puzzle.solution.slice(step), puzzle.themes), note: hint === 3 ? t('This puzzle counts as not solved.', 'Deze puzzel telt als niet opgelost.') : undefined, joke: hint === 1 ? saying('hint', `${puzzle.id}:${step}`) : null, marks: hintMarks(hint, expected) }
-    if (good) return { mood: 'happy', title: message, tag: good.idea, text: good.text, note: good.note, tone: 'ok', joke: saying(good.moment, `${puzzle.id}:${good.at}`), marks: at === good.at ? good.marks : [] }
+    if (hint > 0) return { mood: MOOD.hint, title: t('Hint', 'Hint'), text: hintWords(current.fen, puzzle.solution.slice(step), puzzle.themes), note: hint === 3 ? t('This puzzle counts as not solved.', 'Deze puzzel telt als niet opgelost.') : undefined, joke: hint === 1 ? saying('hint', `${puzzle.id}:${step}`) : null, marks: hintMarks(hint, expected) }
+    if (good) return { mood: MOOD[good.moment], title: message, tag: good.idea, text: good.text, note: good.note, tone: 'ok', joke: saying(good.moment, `${puzzle.id}:${good.at}`), marks: at === good.at ? good.marks : [] }
     return { mood: 'thinking', title: message || (puzzle.mistake ? t('What was better?', 'Wat was beter?') : t('Find the best move.', 'Zoek de beste zet.')), marks: [] }
   }
   const say = speech()

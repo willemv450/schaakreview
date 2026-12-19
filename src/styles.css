@@ -231,9 +231,18 @@ cg-board square.check { background: radial-gradient(#ee3d30 0, rgb(238 61 48 / .
 /* Coach Tyrone */
 .puzzle-talk, .review-talk { display: grid; gap: .75rem; align-content: start; }
 .coach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .8rem; align-items: start; }
-.coach .avatar { width: 56px; height: 56px; }
-.bubble { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .75rem 1rem; display: grid; gap: .4rem; min-height: 76px; align-content: start; line-height: 1.5; }
-.bubble::before { content: ''; position: absolute; left: -8px; top: 21px; width: 14px; height: 14px; background: var(--surface); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.coach .avatar { width: 104px; height: 120px; }
+/* Korte beweging als zijn gezicht wisselt, alleen als het systeem geen rust vraagt. */
+@media (prefers-reduced-motion: no-preference) {
+  .avatar .turn { transform-origin: 50px 90px; animation: turn .32s ease-out; }
+  .avatar .cheering, .avatar .laughing { animation-name: hop; animation-duration: .45s; }
+  .avatar .shocked { animation-name: shake; animation-duration: .4s; }
+}
+@keyframes turn { from { transform: scale(.94); } 60% { transform: scale(1.03); } }
+@keyframes hop { 30% { transform: translateY(-5px); } 55% { transform: translateY(0); } 75% { transform: translateY(-2px); } }
+@keyframes shake { 20%, 60% { transform: translateX(-2.5px); } 40%, 80% { transform: translateX(2.5px); } }
+.bubble { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .75rem 1rem; display: grid; gap: .4rem; min-height: 120px; align-content: center; line-height: 1.5; }
+.bubble::before { content: ''; position: absolute; left: -8px; top: 54px; width: 14px; height: 14px; background: var(--surface); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
 .coach.ok .bubble, .coach.ok .bubble::before { border-color: var(--win); }
 .coach.bad .bubble, .coach.bad .bubble::before { border-color: var(--loss); }
 .bubble p { margin: 0; }
@@ -250,11 +259,11 @@ cg-board square.check { background: radial-gradient(#ee3d30 0, rgb(238 61 48 / .
 .solution li button:disabled { cursor: default; }
 .solution li:has(button) { padding-left: 0; }
 .solution li.mine:has(button) { border-left-width: 3px; }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) {
   .coach { gap: .6rem; }
-  .coach .avatar { width: 42px; height: 42px; }
-  .bubble { padding: .6rem .8rem; min-height: 0; }
-  .bubble::before { top: 14px; }
+  .coach .avatar { width: 68px; height: 78px; }
+  .bubble { padding: .6rem .8rem; min-height: 78px; }
+  .bubble::before { top: 32px; }
 }
 .browsing { color: var(--accent); font-size: .92rem; }
 .solution { display: grid; gap: .4rem; padding-top: .6rem; border-top: 1px solid var(--line); }

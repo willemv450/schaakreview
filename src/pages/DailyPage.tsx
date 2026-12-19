@@ -95,7 +95,7 @@ function Overview({ data, title, onNew }: { data: Loaded; title: string; onNew: 
         {run.best > 0 && <p className="streak"><b>{run.now}</b> {t(`${run.now === 1 ? 'day' : 'days'} in a row, best ${run.best}`, `${run.now === 1 ? 'dag' : 'dagen'} op rij, beste ${run.best}`)}</p>}
       </div>
       <TrainingTabs current="vandaag" />
-      {ready ? <Coach mood="happy" tone="ok" title={t('Training finished!', 'Training klaar!')}>
+      {ready ? <Coach mood="proud" tone="ok" title={t('Training finished!', 'Training klaar!')}>
           <p>{run.now > 1 ? t(`That makes ${dayCount(run.now)} in a row.`, `Dat is ${dayCount(run.now)} op rij.`) : t('Day one is done.', 'De eerste dag is binnen.')} {t('There is a new training tomorrow.', 'Morgen staat er een nieuwe training klaar.')}</p>
         </Coach>
         : <Coach mood="thinking" title={!busy ? t('This is why you train this today', 'Daarom train je dit vandaag') : session.day !== today ? t('You can still finish your last training', 'Je vorige training kun je nog afmaken') : t('Pick up where you left off', 'Ga verder waar je was')}>

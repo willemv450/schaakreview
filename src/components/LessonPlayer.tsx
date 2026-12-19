@@ -157,9 +157,9 @@ export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }:
     const judged = ready ? evalOf(solved ? goal.after : fr.fen) : undefined
     const note = judged && evalNote(judged.score)
     if (finished) return score === quiz.length
-      ? { mood: 'happy', tone: 'ok', title: steps.length ? t(`Lesson finished: ${score} of ${quiz.length} right.`, `Les klaar: ${score} van ${quiz.length} goed.`) : t(`Quiz finished: ${score} of ${quiz.length} right.`, `Quiz klaar: ${score} van ${quiz.length} goed.`), text: t('You have got this one. On to the next.', 'Deze heb je door. Op naar de volgende.'), joke: saying('solved', lesson.id), marks: [] }
+      ? { mood: 'cheering', tone: 'ok', title: steps.length ? t(`Lesson finished: ${score} of ${quiz.length} right.`, `Les klaar: ${score} van ${quiz.length} goed.`) : t(`Quiz finished: ${score} of ${quiz.length} right.`, `Quiz klaar: ${score} van ${quiz.length} goed.`), text: t('You have got this one. On to the next.', 'Deze heb je door. Op naar de volgende.'), joke: saying('solved', lesson.id), marks: [] }
       : { mood: 'thinking', title: steps.length ? t(`Lesson finished: ${score} of ${quiz.length} right.`, `Les klaar: ${score} van ${quiz.length} goed.`) : t(`Quiz finished: ${score} of ${quiz.length} right.`, `Quiz klaar: ${score} van ${quiz.length} goed.`), text: t('Go through it once more, then it sticks.', 'Loop hem nog een keer door, dan blijft het hangen.'), marks: [] }
-    if (miss) return { mood: checking ? 'thinking' : miss.tone === 'ok' ? 'happy' : 'upset', title: miss.title, text: miss.text, tone: miss.tone, marks: miss.marks }
+    if (miss) return { mood: checking ? 'thinking' : miss.tone === 'ok' ? 'happy' : 'disappointed', title: miss.title, text: miss.text, tone: miss.tone, marks: miss.marks }
     if (answer) {
       const solution = goal ? prettySan(goal.san) : lessonText(question!.options![question!.right!])
       const title = answer.shown ? t(`The move was ${solution}.`, `De zet was ${solution}.`)
@@ -167,11 +167,11 @@ export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }:
         : answer.also ? t(`Right, ${prettySan(answer.also)} works too. We were after ${solution}.`, `Goed, ${prettySan(answer.also)} kan ook. Wij zochten ${solution}.`)
         : t('Right!', 'Goed!')
       return {
-        mood: answer.right ? 'happy' : 'thinking', title, text: lessonText(step?.ask?.good ?? question!.why), note, tone: answer.right ? 'ok' : answer.shown ? '' : 'bad',
+        mood: answer.right ? 'happy' : answer.shown ? 'thinking' : 'disappointed', title, text: lessonText(step?.ask?.good ?? question!.why), note, tone: answer.right ? 'ok' : answer.shown ? '' : 'bad',
         joke: answer.right ? saying('good', `${lesson.id}:${pos}`) : null, marks: goal ? [{ from: goal.from, to: goal.to, color: 'green' }] : marksOf(question?.marks),
       }
     }
-    if (hint && goal) return { mood: 'thinking', title: t('Hint', 'Hint'), text: hintWords(fr.fen, [goal.lan]), marks: hintMarks(hint, goal.lan) }
+    if (hint && goal) return { mood: 'wink', title: t('Hint', 'Hint'), text: hintWords(fr.fen, [goal.lan]), marks: hintMarks(hint, goal.lan) }
     const now = (step ?? question)!
     return {
       mood: 'thinking', title: question && t(`Question ${pos - steps.length + 1} of ${quiz.length}`, `Vraag ${pos - steps.length + 1} van ${quiz.length}`),

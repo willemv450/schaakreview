@@ -1,12 +1,23 @@
+import type { Label } from './analysis'
 import { tr, type Text } from './i18n'
 
 /** Coach Tyrone: zijn gezicht en zijn vaste uitspraken. De schaakuitleg zelf komt nooit uit dit bestand. */
 
-export type Mood = 'happy' | 'surprised' | 'thinking' | 'upset'
+export const MOODS = ['happy', 'cheering', 'amazed', 'shocked', 'thinking', 'disappointed', 'laughing', 'proud', 'wink'] as const
+export type Mood = (typeof MOODS)[number]
 export type Moment = 'good' | 'brilliant' | 'solved' | 'mate' | 'wrong' | 'mistake' | 'blunder' | 'queenLost' | 'hint'
 
 export const MOOD: Record<Moment, Mood> = {
-  good: 'happy', brilliant: 'surprised', solved: 'happy', mate: 'happy', wrong: 'thinking', mistake: 'thinking', blunder: 'upset', queenLost: 'upset', hint: 'thinking',
+  good: 'happy', brilliant: 'amazed', solved: 'cheering', mate: 'laughing', wrong: 'disappointed', mistake: 'disappointed', blunder: 'shocked', queenLost: 'shocked', hint: 'wink',
+}
+
+/** Zijn gezicht bij een zet in de review. `matedYou`: je tegenstander zette je net mat. */
+export function reviewMood(label: Label, mine: boolean, moment: Moment | null, matedYou: boolean): Mood {
+  if (matedYou) return 'disappointed'
+  if (mine && label === 'great' && moment === 'good') return 'proud'
+  if (moment) return MOOD[moment]
+  if (mine) return label === 'good' ? 'happy' : 'thinking'
+  return ['brilliant', 'blunder', 'mistake', 'miss'].includes(label) ? 'amazed' : 'thinking'
 }
 
 /** Vriendelijk en kort. Nooit gemeen, geen accenten en geen grappen over wie iemand is. */
