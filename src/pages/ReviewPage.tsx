@@ -170,7 +170,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
             {current && said
               ? <Coach mood={mood} tone={tone} title={<><Badge label={current.label} /> {prettySan(current.san)} {labelName(current.label)}</>} note={said.note}
                 joke={moment ? saying(moment, `${game.id}:${ply}`) : null}><p>{said.text}</p></Coach>
-              : <Coach mood={mistakes.length ? 'thinking' : 'proud'} title={mistakes.length ? t(`${mistakes.length} learning ${mistakes.length === 1 ? 'moment' : 'moments'} in this game`, `${mistakes.length} ${mistakes.length === 1 ? 'leermoment' : 'leermomenten'} in deze partij`) : t('No mistakes or blunders by you', 'Geen fouten of blunders van jou')}>
+              : <Coach mood={mistakes.length ? 'happy' : 'proud'} greeting={saying('greeting', game.id)} title={mistakes.length ? t(`${mistakes.length} learning ${mistakes.length === 1 ? 'moment' : 'moments'} in this game`, `${mistakes.length} ${mistakes.length === 1 ? 'leermoment' : 'leermomenten'} in deze partij`) : t('No mistakes or blunders by you', 'Geen fouten of blunders van jou')}>
                 <p>{t('Step through with the arrow keys or click a move.', 'Blader met de pijltjestoetsen of klik op een zet.')}</p></Coach>}
             <div className="actions">
               {nextMistake && <button className="primary" onClick={() => go(nextMistake)}>{nextMistake === mistakes[0] ? t('To your first mistake', 'Naar je eerste fout') : t('Your next mistake', 'Volgende fout van jou')}</button>}

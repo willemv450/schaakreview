@@ -75,7 +75,7 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
       <fieldset>
         <legend>{t('Coach Tyrone', 'Coach Tyrone')}</legend>
         <label className="option"><input type="checkbox" checked={settings.jokes} onChange={(e) => onChange({ ...settings, jokes: e.target.checked })} /><span><b>{t('Jokes', 'Grapjes')}</b>
-          <small>{t('Now and then a joke after the explanation. Off: only the explanation itself.', 'Af en toe een grap na de uitleg. Uit: alleen de uitleg zelf.')}</small></span></label>
+          <small>{t('Greetings and now and then a joke after the explanation. Off: only the explanation itself.', 'Begroetingen en af en toe een grap na de uitleg. Uit: alleen de uitleg zelf.')}</small></span></label>
       </fieldset>
       <section>
         <h2>{t('Backup', 'Back-up')}</h2>

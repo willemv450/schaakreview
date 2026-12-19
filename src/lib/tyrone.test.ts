@@ -3,7 +3,8 @@ import { setLang, tr } from './i18n'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Avatar } from '../components/Tyrone'
-import { createPicker, MOOD, MOODS, reviewMood, SAYINGS, setJokes, type Moment } from './tyrone'
+import { LESSONS } from './lessons'
+import { createPicker, JAMAICAN, MOOD, MOODS, reviewMood, SAYINGS, setJokes, type Moment } from './tyrone'
 
 afterEach(() => { setJokes(true); setLang('en') })
 
@@ -25,9 +26,9 @@ describe('uitspraken van Tyrone', () => {
     expect(MOODS.length).toBeGreaterThanOrEqual(8)
     expect(new Set(MOODS.map((mood) => renderToStaticMarkup(createElement(Avatar, { mood })))).size).toBe(MOODS.length)
   })
-  it('gebruikt elk gezicht behalve denkend en trots bij een vast moment', () => {
+  it('gebruikt elk gezicht behalve denkend bij een vast moment', () => {
     const used = new Set(Object.values(MOOD))
-    expect(MOODS.filter((m) => !used.has(m)).sort()).toEqual(['proud', 'thinking'])
+    expect(MOODS.filter((m) => !used.has(m)).sort()).toEqual(['thinking'])
   })
   it('kijkt in de review passend bij de zet, ook bij die van je tegenstander', () => {
     expect(reviewMood('great', true, 'good', false)).toBe('proud')
@@ -77,5 +78,45 @@ describe('uitspraken van Tyrone', () => {
     expect(pick('blunder', 'x')).toBeNull()
     setJokes(true)
     expect(pick('blunder', 'x')).toBe(before)
+  })
+})
+
+describe('Jamaicaanse zinnetjes van Tyrone', () => {
+  const lines = Object.values(JAMAICAN).flat()
+  // Uitdrukkingen waarvan de spelling en betekenis zijn nagekeken.
+  const WORDS = ['Wah gwaan', 'Mi deh yah', 'One one coco full basket', 'Irie', 'Big up yuhself', 'Nuff respect', 'Everyting criss', 'Likkle more', 'Walk good', 'Nuh worry', 'Mi soon come', 'Tek time', 'Cho', 'Bwoy']
+  const word = (s: string) => WORDS.find((w) => s.startsWith(w))
+
+  it('zijn er ongeveer 15 per taal, met dezelfde uitdrukking in het Engels en het Nederlands', () => {
+    expect(lines.length).toBeGreaterThanOrEqual(14)
+    expect(lines.length).toBeLessThanOrEqual(18)
+    for (const [en, nl] of lines) { expect(word(en), en).toBeTruthy(); expect(word(nl), nl).toBe(word(en)) }
+    expect(new Set(lines.map(([en]) => word(en)))).toEqual(new Set(WORDS))
+  })
+  it('horen allemaal bij de uitspraken, dus de schakelaar voor grapjes geldt ook hier', () => {
+    expect(lines.filter((l) => !Object.values(SAYINGS).flat().includes(l))).toEqual([])
+  })
+  it('bevatten geen scheldwoorden en geen clichés over Jamaica', () => {
+    const bad = /clo?a?t\b|claat|bumbo|bombo|rass|pussy|fuck|shit|damn|\bmon\b|ganja|weed|wiet|spliff|reggae|rasta|marley|\brum\b|beach|strand|island|eiland|jamaica|dread/i
+    expect(Object.values(SAYINGS).flat().flat().filter((s) => bad.test(s))).toEqual([])
+  })
+  it('komen af en toe voorbij, niet elke keer', () => {
+    const pick = createPicker()
+    const said = Array.from({ length: 400 }, (_, i) => pick(MOMENTS[i % MOMENTS.length], `s${i}`)).filter((s): s is string => s !== null)
+    const share = said.filter((s) => word(s)).length / said.length
+    expect(share).toBeGreaterThan(0.2)
+    expect(share).toBeLessThan(0.7)
+  })
+  it('wisselen af: binnen een moment komen eerst de andere zinnetjes aan de beurt', () => {
+    for (const m of MOMENTS) {
+      const pick = createPicker()
+      const said = Array.from({ length: 80 }, (_, i) => pick(m, `w${i}`)).filter((s): s is string => s !== null)
+      const n = SAYINGS[m].length
+      expect(new Set(said).size, m).toBe(n)
+      for (let i = 0; i + n <= said.length; i += n) expect(new Set(said.slice(i, i + n)).size, `${m} ${i}`).toBe(n)
+    }
+  })
+  it('staan nooit in de schaakuitleg van de lessen', () => {
+    expect(WORDS.filter((w) => new RegExp(`\\b${w}\\b`).test(JSON.stringify(LESSONS)))).toEqual([])
   })
 })

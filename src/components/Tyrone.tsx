@@ -135,13 +135,14 @@ export type Tone = '' | 'ok' | 'bad'
 
 /**
  * Tyrone met een tekstwolkje. Eerst de kop (het oordeel of het idee), dan hooguit twee zinnen uitleg,
- * dan het oordeel van Stockfish als klein label en als laatste, kleiner, een eventuele grap.
+ * dan het oordeel van Stockfish als klein label en als laatste, kleiner, een eventuele grap. Een begroeting staat juist bovenaan.
  */
-export function Coach({ mood, title, tag, note, joke, tone = '', children }: { mood: Mood; title?: ReactNode; tag?: string | null; note?: string; joke?: string | null; tone?: Tone; children?: ReactNode }) {
+export function Coach({ mood, greeting, title, tag, note, joke, tone = '', children }: { mood: Mood; greeting?: string | null; title?: ReactNode; tag?: string | null; note?: string; joke?: string | null; tone?: Tone; children?: ReactNode }) {
   return (
     <div className={`coach ${tone}`} aria-live="polite">
       <Avatar mood={mood} />
       <div className="bubble">
+        {greeting && <p className="joke">{greeting}</p>}
         {(title || tag) && <p className="bubble-title">{title && <b>{title}</b>}{tag && <span className="idea">{tag}</span>}</p>}
         {children}
         {note && <p className="note">{note}</p>}
