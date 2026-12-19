@@ -39,7 +39,7 @@ describe('inzichten', () => {
   const games = [
     ...many(12, { me: 'w', opening: 'Italian Game Two Knights', theirs: 450 }),
     ...many(10, { me: 'b', result: 'timeout', opening: 'Caro Kann Defense', theirs: 560 }),
-    ...many(3, { me: 'b', result: 'checkmated', opening: 'Onbekende opening' }),
+    ...many(2, { me: 'b', result: 'checkmated', opening: 'Onbekende opening' }), game({ me: 'b', result: 'checkmated', opening: 'Undefined' }),
     game({ me: 'b', result: 'abandoned', theirs: 400 }),
     game({ me: 'w', result: 'stalemate', theirs: 510 }),
   ]

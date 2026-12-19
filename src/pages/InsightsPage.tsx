@@ -1,33 +1,36 @@
-import { useEffect, useMemo, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type PointerEvent } from 'react'
 import type { Color } from '../lib/analysis'
 import { dayFormat, speedName } from '../lib/chesscom'
-import { locale, t, tr, type Text } from '../lib/i18n'
-import { insights, periodStart, ratedTimeClasses, verdict, type LossReason, type OpeningRow, type Pattern, type Period, type Strength, type Tally } from '../lib/insights'
+import type { GameFacts } from '../lib/facts'
+import { t, tr, type Text } from '../lib/i18n'
+import { insights, MIN_GAMES, periodStart, ratedTimeClasses, verdict, type LossReason, type OpeningRow, type Pattern, type Period, type Strength, type Tally } from '../lib/insights'
 import { OPENINGS } from '../lib/openings'
 import { mainTimeClass, ratingSeries, type RatingPoint } from '../lib/stats'
-import { getSummaries, type Settings, type Summary } from '../lib/store'
+import { getSummaries, loadFacts, type Settings, type Summary } from '../lib/store'
+import { BatchCard, Card, ClockCard, decimal, games, pawns, PositionsCard, ResultBar, ResultNumbers, SkillsCard, Tag, TallyRow } from '../components/InsightCards'
 import { useGames } from '../components/useGames'
 
+const TEMPOS = ['', 'bullet', 'blitz', 'rapid']
 const PERIODS: [Period, Text][] = [['30d', ['30 days', '30 dagen']], ['90d', ['90 days', '90 dagen']], ['1y', ['1 year', '1 jaar']], ['all', ['All', 'Alles']]]
 const COLOR: Record<Color, Text> = { w: ['As White', 'Als wit'], b: ['As Black', 'Als zwart'] }
 const STRENGTH: Record<Strength, Text> = { lower: ['Lower rated', 'Lager gerate'], equal: ['About equal', 'Ongeveer gelijk'], higher: ['Higher rated', 'Hoger gerate'] }
 const LOSS: Record<LossReason, Text> = { checkmated: ['Checkmated', 'Schaakmat'], resigned: ['Resigned', 'Opgegeven'], timeout: ['On time', 'Op tijd'], abandoned: ['Abandoned', 'Verlaten'], other: ['Other', 'Anders'] }
 
-const games = (n: number) => (n === 1 ? t('1 game', '1 partij') : t(`${n} games`, `${n} partijen`))
-const decimal = (n: number, digits = 1) => new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n)
-
 export function InsightsPage({ settings: { username } }: { settings: Settings }) {
   const { games: list, syncing, error, retry } = useGames(username)
-  const [summaries, setSummaries] = useState<Record<string, Summary> | null>(null)
-  useEffect(() => { getSummaries().then(setSummaries) }, [])
-  const data = useMemo(() => (list && summaries ? insights(list, summaries, username) : null), [list, summaries, username])
+  const [saved, setSaved] = useState<{ summaries: Record<string, Summary>; facts: Record<string, GameFacts> } | null>(null)
+  const [tempo, setTempo] = useState('')
+  const load = useCallback(async () => { const summaries = await getSummaries(); setSaved({ summaries, facts: await loadFacts(summaries) }) }, [])
+  useEffect(() => { load() }, [load])
+  const shown = useMemo(() => (list ?? []).filter((g) => !tempo || g.timeClass === tempo), [list, tempo])
+  const data = useMemo(() => (saved ? insights(shown, saved.summaries, username, saved.facts) : null), [shown, saved, username])
 
   if (!username) return (
     <div className="page"><h1>{t('Insights', 'Inzichten')}</h1>
       <div className="empty"><p>{t('Add your chess.com username to see insights from your games.', 'Vul je gebruikersnaam van chess.com in om inzichten uit je partijen te zien.')}</p><a className="button primary" href="#/instellingen">{t('Go to Settings', 'Naar Instellingen')}</a></div>
     </div>
   )
-  if (!list?.length || !data) return (
+  if (!list?.length || !data || !saved) return (
     <div className="page"><h1>{t('Insights', 'Inzichten')}</h1>
       {error ? <div className="notice"><p>{error}</p><button onClick={retry}>{t('Try again', 'Opnieuw proberen')}</button></div>
         : <p className="muted empty">{syncing || !list ? t('Fetching your games…', 'Je partijen ophalen…') : t('This account has no games yet.', 'Er staan nog geen partijen op dit account.')}</p>}
@@ -38,8 +41,12 @@ export function InsightsPage({ settings: { username } }: { settings: Settings })
     <div className="page wide insights">
       <div className="heading">
         <h1>{t('Insights', 'Inzichten')}</h1>
-        <p className="muted">{t(`From ${games(list.length)} stored on this device. A strength or weakness is only named from 10 games.`, `Uit ${games(list.length)} die op dit apparaat bewaard zijn. Een sterk of zwak punt noemen we pas vanaf 10 partijen.`)}</p>
+        <div className="themes tempo-filter" role="group" aria-label={t('Time control for the whole page', 'Speeltempo voor de hele pagina')}>
+          {TEMPOS.map((c) => <button key={c} aria-pressed={c === tempo} onClick={() => setTempo(c)}>{c ? speedName(c) : t('All', 'Alles')} <small>{list.filter((g) => !c || g.timeClass === c).length}</small></button>)}
+        </div>
+        <p className="muted" role="status">{t(`From ${games(shown.length)}${tempo ? ` in ${speedName(tempo).toLowerCase()}` : ''} stored on this device. A strength or weakness is only named from 10 games.`, `Uit ${games(shown.length)}${tempo ? ` in ${speedName(tempo).toLowerCase()}` : ''} die op dit apparaat bewaard zijn. Een sterk of zwak punt noemen we pas vanaf 10 partijen.`)}</p>
       </div>
+      {!shown.length ? <p className="muted empty">{t('You have no games in this time control yet.', 'Je hebt nog geen partijen in dit speeltempo.')}</p> : <>
       {data.patterns.length > 0 && (
         <section className="patterns" aria-labelledby="patterns-title">
           <h2 id="patterns-title">{t('What stands out', 'Wat opvalt')}</h2>
@@ -47,7 +54,10 @@ export function InsightsPage({ settings: { username } }: { settings: Settings })
         </section>
       )}
       <div className="insight-grid">
-        <RatingCard list={list} username={username} />
+        <SkillsCard list={data.skills} />
+        <BatchCard list={{ all: list, shown, tempo: tempo && speedName(tempo).toLowerCase() }} summaries={saved.summaries} onSaved={load} />
+        <RatingCard list={list} username={username} only={tempo} />
+        <ClockCard c={data.clock} overall={data.overall} tempo={tempo} />
         <Card title={t('Results by colour', 'Resultaten per kleur')}>
           {(['w', 'b'] as Color[]).map((c) => <TallyRow key={c} label={tr(COLOR[c])} tally={data.byColor[c]} overall={data.overall} />)}
         </Card>
@@ -58,57 +68,36 @@ export function InsightsPage({ settings: { username } }: { settings: Settings })
           })}
         </Card>
         <LossCard total={data.losses.total} reasons={data.losses.reasons} />
-        {(['w', 'b'] as Color[]).map((c) => <OpeningCard key={c} color={c} rows={data.openings[c]} overall={data.overall} />)}
+        {(['w', 'b'] as Color[]).map((c) => <OpeningCard key={c} color={c} played={data.openings[c]} lines={data.lines[c]} overall={data.overall} />)}
         <ReviewCard r={data.reviewed} />
+        <PositionsCard p={data.positions} username={username} />
       </div>
+      </>}
     </div>
   )
 }
 
-function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return <section className="home-card insight-card"><h2>{title}</h2>{note && <p className="muted small">{note}</p>}<div className="insight-body">{children}</div></section>
-}
+type LineView = 'played' | 'strong' | 'weak'
+const VIEWS: [LineView, Text][] = [['played', ['Most played', 'Meest gespeeld']], ['strong', ['Strongest', 'Sterkste']], ['weak', ['Weakest', 'Zwakste']]]
 
-function Tag({ v }: { v: ReturnType<typeof verdict> }) {
-  if (!v) return null
-  return <span className={`tag ${v}`}>{v === 'strong' ? t('Strength', 'Sterk punt') : t('Weakness', 'Zwak punt')}</span>
-}
-
-/** Winst, remise en verlies als balk, met de getallen erbij zodat kleur nooit de enige aanwijzing is. */
-function ResultBar({ tally }: { tally: Tally }) {
-  const parts = (['win', 'draw', 'loss'] as const).filter((k) => tally[k])
+function OpeningCard({ color, played, lines, overall }: { color: Color; played: OpeningRow[]; lines: Record<'strong' | 'weak', OpeningRow[]>; overall: Tally }) {
+  const [view, setView] = useState<LineView>('played')
+  const title = color === 'w' ? t('Openings as White', 'Openingen als wit') : t('Openings as Black', 'Openingen als zwart')
+  if (!played.length) return <Card title={title}><p className="muted">{t('No openings with a known name yet.', 'Nog geen openingen met een bekende naam.')}</p></Card>
+  const rows = view === 'played' ? played : lines[view]
   return (
-    <div className="result-bar" role="img" aria-label={t(`${tally.win} won, ${tally.draw} drawn, ${tally.loss} lost`, `${tally.win} gewonnen, ${tally.draw} remise, ${tally.loss} verloren`)}>
-      {parts.map((k) => <i key={k} className={k} style={{ flexGrow: tally[k] }} />)}
-    </div>
-  )
-}
-
-function TallyRow({ label, sub, tally, overall }: { label: string; sub?: string; tally: Tally; overall: Tally }) {
-  return (
-    <div className="tally-row">
-      <p className="tally-head"><b>{label}</b> <Tag v={verdict(tally, overall)} /><span className="muted">{games(tally.games)}</span></p>
-      {sub && <small>{sub}</small>}
-      {tally.games ? <>
-        <ResultBar tally={tally} />
-        <p className="tally-nums"><span>{t(`${tally.win} won`, `${tally.win} winst`)}</span><span>{t(`${tally.draw} drawn`, `${tally.draw} remise`)}</span><span>{t(`${tally.loss} lost`, `${tally.loss} verlies`)}</span><b>{t(`score ${tally.score}%`, `score ${tally.score}%`)}</b></p>
-      </> : <p className="muted">{t('No games yet.', 'Nog geen partijen.')}</p>}
-    </div>
-  )
-}
-
-function OpeningCard({ color, rows, overall }: { color: Color; rows: OpeningRow[]; overall: Tally }) {
-  const title = color === 'w' ? t('Most played openings as White', 'Meest gespeelde openingen als wit') : t('Most played openings as Black', 'Meest gespeelde openingen als zwart')
-  if (!rows.length) return <Card title={title}><p className="muted">{t('No openings with a known name yet.', 'Nog geen openingen met een bekende naam.')}</p></Card>
-  return (
-    <Card title={title}>
-      <ul className="opening-rows">{rows.map((o) => (
-        <li key={o.name}>
-          <p className="tally-head"><b lang="en">{o.name}</b> <Tag v={verdict(o.tally, overall)} /><span className="muted">{games(o.tally.games)}, {t(`score ${o.tally.score}%`, `score ${o.tally.score}%`)}</span></p>
-          <ResultBar tally={o.tally} />
-          {o.training && <a href={`#/training/openingen/${o.training}`}>{t(`Practise: ${openingTitle(o.training)}`, `Oefen: ${openingTitle(o.training)}`)}</a>}
-        </li>
-      ))}</ul>
+    <Card title={title} note={view === 'played' ? undefined : t(`Compared with your average score of ${overall.score}%. From 3 games.`, `Vergeleken met je gemiddelde score van ${overall.score}%. Vanaf 3 partijen.`)}>
+      <div className="themes" role="group" aria-label={title}>{VIEWS.map(([v, label]) => <button key={v} aria-pressed={v === view} onClick={() => setView(v)}>{tr(label)}</button>)}</div>
+      {!rows.length ? <p className="muted">{t('No opening with at least 3 games stands out yet.', 'Er springt nog geen opening met minstens 3 partijen uit.')}</p>
+        : <ul className="opening-rows">{rows.map((o) => (
+          <li key={o.name}>
+            <p className="tally-head"><b lang="en">{o.name}</b> <Tag v={verdict(o.tally, overall)} /><span className="muted">{games(o.tally.games)}{o.tally.games < MIN_GAMES && t(', few games', ', weinig partijen')}</span></p>
+            <ResultBar tally={o.tally} />
+            <ResultNumbers tally={o.tally} />
+            {o.accuracy && <p className="small muted">{t(`Accuracy ${decimal(o.accuracy.value)}%`, `Accuraatheid ${decimal(o.accuracy.value)}%`)} ({games(o.accuracy.games)}){o.exit && t(`, ${pawns(o.exit.value)} for you after move 10 (${games(o.exit.games)})`, `, ${pawns(o.exit.value)} voor jou na zet 10 (${games(o.exit.games)})`)}</p>}
+            {o.training && <a href={`#/training/openingen/${o.training}`}>{t(`Practise: ${openingTitle(o.training)}`, `Oefen: ${openingTitle(o.training)}`)}</a>}
+          </li>
+        ))}</ul>}
     </Card>
   )
 }
@@ -150,7 +139,7 @@ function PatternCard({ p, overall }: { p: Pattern; overall: Tally }) {
   switch (p.kind) {
     case 'time':
       text = t(`${p.count} of your ${p.losses} losses were on time.`, `${p.count} van je ${p.losses} verliespartijen verloor je op tijd.`)
-      href = '#/partijen'; link = t('Look at those games', 'Bekijk die partijen'); break
+      href = '#/lessen/tempo'; link = t('Lessons about your clock', 'Lessen over je klok'); break
     case 'mated':
       text = t(`${p.count} of your ${p.losses} losses ended in checkmate.`, `${p.count} van je ${p.losses} verliespartijen eindigden in mat.`)
       href = '#/training/middenspel/defensiveMove'; link = t('Practise defending', 'Oefen verdedigen'); break
@@ -167,14 +156,15 @@ function PatternCard({ p, overall }: { p: Pattern; overall: Tally }) {
       text = t(`Against lower-rated opponents you score ${p.tally.score}% over ${games(p.tally.games)}.`, `Tegen lager gerate tegenstanders haal je ${p.tally.score}% over ${games(p.tally.games)}.`)
       href = '#/puzzels/fouten'; link = t('Practise your own mistakes', 'Oefen je eigen fouten'); break
     case 'blunders':
-      text = t(`In your ${games(p.games)} reviewed games you make ${decimal(p.perGame)} blunders per game on average.`, `In je ${games(p.games)} gereviewde partijen maak je gemiddeld ${decimal(p.perGame)} blunders per partij.`)
+      text = t(`In your ${p.games} reviewed games you make ${decimal(p.perGame)} blunders per game on average.`, `In je ${p.games} gereviewde partijen maak je gemiddeld ${decimal(p.perGame)} blunders per partij.`)
       href = '#/puzzels/fouten'; link = t('Practise your own mistakes', 'Oefen je eigen fouten'); break
   }
   return <li className="pattern"><p>{text}</p><a className="button" href={href}>{link}</a></li>
 }
 
-function RatingCard({ list, username }: { list: NonNullable<ReturnType<typeof useGames>['games']>; username: string }) {
-  const classes = useMemo(() => ratedTimeClasses(list), [list])
+/** `only`: het tempo dat bovenaan de pagina gekozen is. */
+function RatingCard({ list, username, only }: { list: NonNullable<ReturnType<typeof useGames>['games']>; username: string; only: string }) {
+  const classes = useMemo(() => ratedTimeClasses(list).filter((c) => !only || c === only), [list, only])
   const [tc, setTc] = useState('')
   const [period, setPeriod] = useState<Period>('90d')
   // Standaard hetzelfde tempo als op de startpagina: wat je de laatste 90 dagen het meest speelde.
@@ -188,9 +178,9 @@ function RatingCard({ list, username }: { list: NonNullable<ReturnType<typeof us
     <section className="home-card insight-card rating-card">
       <h2>{title}</h2>
       <div className="chart-filters">
-        <div className="themes" role="group" aria-label={t('Time control', 'Speeltempo')}>
+        {!only && <div className="themes" role="group" aria-label={t('Time control', 'Speeltempo')}>
           {classes.map((c) => <button key={c} aria-pressed={c === active} onClick={() => setTc(c)}>{speedName(c)}</button>)}
-        </div>
+        </div>}
         <div className="themes" role="group" aria-label={t('Period', 'Periode')}>
           {PERIODS.map(([p, label]) => <button key={p} aria-pressed={p === period} onClick={() => setPeriod(p)}>{tr(label)}</button>)}
         </div>

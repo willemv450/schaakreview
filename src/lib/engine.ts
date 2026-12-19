@@ -25,6 +25,8 @@ export class Engine {
   constructor() {
     this.worker.onerror = () => this.fail(new Error(t('The chess engine could not start. Reload the page.', 'De schaakengine kon niet starten. Herlaad de pagina.')))
     this.ready = this.ask(['uci', 'setoption name MultiPV value 2', 'isready'], (t) => t === 'readyok')
+    // Een engine die stopt voordat hij nodig was: daar wacht niemand op, dus dat is geen fout.
+    this.ready.catch(() => {})
   }
   private ask(commands: string[], done: (text: string) => boolean): Promise<void> {
     return new Promise((resolve, reject) => {

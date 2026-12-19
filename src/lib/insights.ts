@@ -1,5 +1,7 @@
 import type { Color, Label } from './analysis'
-import { colorOf, resultOf, sides, type Game } from './chesscom'
+import { colorOf, hasOpening, resultOf, sides, type Game } from './chesscom'
+import { clockStats, type ClockStats } from './clock'
+import { averageAfter, positions, skills, type Average, type GameFacts, type Positions, type Skill } from './facts'
 import { OPENINGS } from './openings'
 import type { Summary } from './store'
 
@@ -9,11 +11,11 @@ import type { Summary } from './store'
 export const MIN_GAMES = 10
 /** Binnen zoveel ratingpunten is een tegenstander even sterk. */
 export const EQUAL_BAND = 25
+/** Een opening telt mee als sterk of zwak vanaf zoveel partijen; onder de 10 staat erbij dat het er weinig zijn. */
+export const MIN_LINE = 3
 
 export interface Tally { games: number; win: number; draw: number; loss: number; /** 0-100: winst telt 1, remise een half. */ score: number }
 export type Verdict = 'strong' | 'weak' | null
-
-const UNKNOWN = 'Onbekende opening'
 
 export function tally(games: Game[], username: string): Tally {
   const t = { games: games.length, win: 0, draw: 0, loss: 0, score: 0 }
@@ -35,7 +37,11 @@ export const strengthOf = (g: Game, username: string): Strength => {
   return d < -EQUAL_BAND ? 'lower' : d > EQUAL_BAND ? 'higher' : 'equal'
 }
 
-export interface OpeningRow { name: string; color: Color; tally: Tally; training?: string }
+export interface OpeningRow {
+  name: string; color: Color; tally: Tally; training?: string
+  /** Alleen uit gereviewde partijen: je accuraatheid, en hoe je er na zet 10 voor staat (honderdsten van een pion, vanuit jou). */
+  accuracy: Average | null; exit: Average | null
+}
 export type LossReason = 'checkmated' | 'resigned' | 'timeout' | 'abandoned' | 'other'
 export interface Reviewed { games: number; accuracy: number | null; perGame: Record<'inaccuracy' | 'mistake' | 'blunder' | 'miss', number> }
 
@@ -52,8 +58,12 @@ export interface Insights {
   byColor: Record<Color, Tally>
   byStrength: Record<Strength, Tally & { opponent: number | null }>
   openings: Record<Color, OpeningRow[]>
+  lines: Record<Color, { strong: OpeningRow[]; weak: OpeningRow[] }>
   losses: { total: number; reasons: Record<LossReason, number> }
   reviewed: Reviewed
+  clock: ClockStats | null
+  positions: Positions
+  skills: Skill[]
   patterns: Pattern[]
 }
 
@@ -64,7 +74,8 @@ export function trainingFor(name: string, color: Color) {
   return (fits.find((o) => o.first) ?? fits[0])?.id
 }
 
-export function insights(games: Game[], summaries: Record<string, Summary>, username: string): Insights {
+/** `facts` hoort bij de reviews; zie facts.ts. */
+export function insights(games: Game[], summaries: Record<string, Summary>, username: string, facts: Record<string, GameFacts> = {}): Insights {
   const overall = tally(games, username)
   const mine = (c: Color) => games.filter((g) => colorOf(g, username) === c)
   const byColor = { w: tally(mine('w'), username), b: tally(mine('b'), username) }
@@ -76,12 +87,26 @@ export function insights(games: Game[], summaries: Record<string, Summary>, user
     byStrength[s] = { ...tally(list, username), opponent }
   }
 
+  const accuracyOf = (list: Game[]): number[] => list.flatMap((g) => summaries[g.id]?.accuracy[colorOf(g, username)] ?? [])
   const openings = { w: [], b: [] } as Record<Color, OpeningRow[]>
+  const lines = {} as Insights['lines']
   for (const c of ['w', 'b'] as Color[]) {
     const groups = new Map<string, Game[]>()
-    for (const g of mine(c)) if (g.opening && g.opening !== UNKNOWN) groups.set(g.opening, [...(groups.get(g.opening) ?? []), g])
-    openings[c] = [...groups].map(([name, list]) => ({ name, color: c, tally: tally(list, username), training: trainingFor(name, c) }))
-      .sort((a, b) => b.tally.games - a.tally.games || a.name.localeCompare(b.name)).slice(0, 6)
+    for (const g of mine(c)) if (hasOpening(g)) groups.set(g.opening, [...(groups.get(g.opening) ?? []), g])
+    const rows = [...groups].map(([name, list]): OpeningRow => {
+      const acc = accuracyOf(list)
+      return {
+        name, color: c, tally: tally(list, username), training: trainingFor(name, c), exit: averageAfter(list, facts, username, 10),
+        accuracy: acc.length ? { value: acc.reduce((a, b) => a + b, 0) / acc.length, games: acc.length } : null,
+      }
+    }).sort((a, b) => b.tally.games - a.tally.games || a.name.localeCompare(b.name))
+    openings[c] = rows.slice(0, 6)
+    // Sterk en zwak is ten opzichte van je gemiddelde. Bij gelijke score weegt de opening met meer partijen zwaarder.
+    const enough = rows.filter((r) => r.tally.games >= MIN_LINE)
+    lines[c] = {
+      strong: enough.filter((r) => r.tally.score > overall.score).sort((a, b) => b.tally.score - a.tally.score).slice(0, 5),
+      weak: enough.filter((r) => r.tally.score < overall.score).sort((a, b) => a.tally.score - b.tally.score).slice(0, 5),
+    }
   }
 
   const reasons: Record<LossReason, number> = { checkmated: 0, resigned: 0, timeout: 0, abandoned: 0, other: 0 }
@@ -92,7 +117,7 @@ export function insights(games: Game[], summaries: Record<string, Summary>, user
   }
 
   const done = games.filter((g) => summaries[g.id])
-  const acc = done.map((g) => summaries[g.id].accuracy[colorOf(g, username)]).filter((a): a is number => a != null)
+  const acc = accuracyOf(done)
   const per = (l: Label) => (done.length ? done.reduce((n, g) => n + summaries[g.id].counts[colorOf(g, username)][l], 0) / done.length : 0)
   const reviewed: Reviewed = {
     games: done.length,
@@ -100,7 +125,11 @@ export function insights(games: Game[], summaries: Record<string, Summary>, user
     perGame: { inaccuracy: per('inaccuracy'), mistake: per('mistake'), blunder: per('blunder'), miss: per('miss') },
   }
 
-  const result: Insights = { overall, byColor, byStrength, openings, losses: { total: lost.length, reasons }, reviewed, patterns: [] }
+  const clock = clockStats(games, username)
+  const result: Insights = {
+    overall, byColor, byStrength, openings, lines, losses: { total: lost.length, reasons }, reviewed, clock,
+    positions: positions(games, facts, username), skills: skills(games, facts, clock, username), patterns: [],
+  }
   result.patterns = patterns(result)
   return result
 }

@@ -33,7 +33,9 @@ export function endReason(g: Game): string {
 
 /** Oude partijen zijn bewaard met deze Nederlandse naam; die wordt bij het tonen vertaald. */
 const UNKNOWN = 'Onbekende opening'
-export const openingOf = (g: Game) => (g.opening === UNKNOWN ? t('Unknown opening', UNKNOWN) : g.opening)
+/** Chess.com noemt een opening zonder naam soms letterlijk "Undefined". */
+export const hasOpening = (g: Game) => !!g.opening && g.opening !== UNKNOWN && g.opening !== 'Undefined'
+export const openingOf = (g: Game) => (hasOpening(g) ? g.opening : t('Unknown opening', UNKNOWN))
 
 export function openingName(url?: string): string {
   const slug = decodeURIComponent(url?.split('/openings/')[1] ?? '')

@@ -19,13 +19,13 @@ Download daarom af en toe een back-up bij Instellingen.
 Elke tekst staat in beide talen naast elkaar: `t('Engels', 'Nederlands')` in de schermen, of `['Engels', 'Nederlands']` in de gegevens (`src/lib/i18n.ts`). `npm test` controleert dat er niets onvertaald blijft.
 
 ## Een opening toevoegen
-Openingen staan in `src/lib/openings.ts`: zetten achter elkaar, met uitleg tussen accolades na je eigen zetten, in de vorm `{English | Nederlands}`. `npm test` controleert of alles speelbaar is.
+Openingen staan in `src/lib/openings/`: zetten achter elkaar, met uitleg tussen accolades na je eigen zetten, in de vorm `{English | Nederlands}`. `npm test` controleert of alles speelbaar is.
 
 ## Waar zit wat
 - Home (`#/`): je laatste partijen, de volgende puzzel, je trainingsvoortgang en een kleine ratinggrafiek. De partijenlijst staat op `#/partijen`.
 - Puzzeluitleg: `src/lib/coach.ts` legt goede en foute zetten uit vanuit de stelling en `tactics.ts`; zonder duidelijke reden toont hij het oordeel van Stockfish.
 - Coach Tyrone: zijn gezichten en het wolkje staan in `src/components/Tyrone.tsx`, zijn vaste uitspraken in `src/lib/tyrone.ts` (alleen grapjes, nooit schaakinhoud; uit te zetten bij Settings). De hintstappen staan in `src/lib/hints.ts`.
-- Insights (`#/insights`): berekend in `src/lib/insights.ts`, alleen uit de partijen en reviews in je browser. Een sterk of zwak punt pas vanaf 10 partijen.
+- Insights (`#/insights`): berekend in `src/lib/insights.ts`, alleen uit de partijen en reviews in je browser. Een sterk of zwak punt pas vanaf 10 partijen. De klok komt uit `src/lib/clock.ts`, de cijfers per review en de vaardigheden uit `src/lib/facts.ts`, en meer partijen tegelijk reviewen uit `src/lib/batch.ts`.
 
 ## Puzzels
 `public/puzzles.csv` bevat bijna 17.000 puzzels uit de open database van Lichess (CC0, database.lichess.org). Een andere selectie maak je met `node scripts/kies-puzzels.mjs <bestand.csv>`.

@@ -1,5 +1,6 @@
-import { entries, get, set, update } from 'idb-keyval'
+import { del, entries, get, set, update } from 'idb-keyval'
 import type { Color, Label } from './analysis'
+import { factsOf, type GameFacts } from './facts'
 import { t, type Lang } from './i18n'
 import type { LessonState, LessonStates } from './lessons/types'
 import type { GameReview } from './review'
@@ -11,6 +12,9 @@ export interface Summary { createdAt: number; accuracy: GameReview['accuracy']; 
 export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color; language: Lang; jokes: boolean }
 export interface PuzzleStats { rating: number; streak: number; bestStreak: number; solved: number; played: number; seen: string[] }
 export type MistakeProgress = Record<string, { tries: number; solvedAt?: number; lastAt: number }>
+
+/** Reviews in één keer: de partijen die nog moeten, en met hoeveel je begon. */
+export interface Batch { ids: string[]; total: number }
 
 /** Hoe vaak een variant of eindspel foutloos lukte. */
 export type Progress = Record<string, number>
@@ -40,6 +44,22 @@ export async function saveReview(r: GameReview) {
   await update<Record<string, Summary>>('summaries', (old) => ({ ...old, [r.gameId]: summarize(r) }))
 }
 
+/** De cijfers per review voor Insights. Alleen wat nieuw of opnieuw gereviewd is, wordt uit de review zelf gelezen. */
+export async function loadFacts(summaries: Record<string, Summary>): Promise<Record<string, GameFacts>> {
+  const old = (await get<Record<string, GameFacts>>('reviewFacts')) ?? {}
+  const fresh: Record<string, GameFacts> = {}
+  for (const [id, s] of Object.entries(summaries)) {
+    if (old[id]?.v === 1 && old[id].at === s.createdAt) continue
+    const review = await getReview(id)
+    if (review?.moves[0]?.scoreAfter) fresh[id] = factsOf(review)
+  }
+  if (!Object.keys(fresh).length) return old
+  await update<Record<string, GameFacts>>('reviewFacts', (now) => ({ ...now, ...fresh }))
+  return { ...old, ...fresh }
+}
+export const getBatch = () => get<Batch>('reviewBatch')
+export const saveBatch = (b: Batch | undefined) => (b ? set('reviewBatch', b) : del('reviewBatch'))
+
 export const recordMistake = (key: string, solved: boolean) =>
   update<MistakeProgress>('mistakeProgress', (old = {}) => {
     const prev = old[key] ?? { tries: 0 }
@@ -59,9 +79,9 @@ export const getLessons = async () => (await get<LessonStates>('lessonProgress')
 export const saveLesson = (id: string, change: LessonState) =>
   update<LessonStates>('lessonProgress', (old = {}) => ({ ...old, [id]: mergeLesson(old[id], change) }))
 
-const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress)$/
+const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch)$/
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
-const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress']
+const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts']
 
 export async function exportBackup(): Promise<string> {
   const data = Object.fromEntries((await entries()).filter(([k]) => BACKUP_KEY.test(String(k))))

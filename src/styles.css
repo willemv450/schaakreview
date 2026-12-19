@@ -121,6 +121,22 @@ progress::-moz-progress-bar { background: var(--accent); }
 .loss-rows.per-game li { grid-template-columns: minmax(0, 1fr) 3rem 5.5rem; }
 .meter { height: 8px; background: var(--raised); border-radius: 4px; overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--muted); border-radius: 4px; }
+.wide-card { grid-column: 1 / -1; }
+.tempo-filter { order: 1; } .tempo-filter small { margin-left: .4rem; color: inherit; opacity: .8; font-weight: 500; }
+.skills { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 1.25rem 1.5rem; }
+.skills li { display: grid; gap: .45rem; align-content: start; }
+.skills .meter i { background: var(--accent); }
+.skills a { font-size: .9rem; justify-self: start; align-self: end; }
+.skill-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.figures { margin: 0; display: grid; gap: .6rem; }
+.figures > div { display: grid; grid-template-columns: minmax(7rem, 9.5rem) minmax(0, 1fr); gap: .75rem; align-items: baseline; }
+.figures dt { color: var(--muted); font-size: .92rem; } .figures dd { margin: 0; } .figures dd b { font-size: 1.2rem; }
+.positions { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.positions th, .positions td { padding: .5rem .3rem; text-align: right; font-weight: 400; border-bottom: 1px solid var(--line); }
+.positions th:first-child { text-align: left; width: 30%; } .positions thead th { color: var(--muted); font-size: .9rem; }
+.positions td b { display: block; font-size: 1.1rem; } .positions td small { color: var(--muted); }
+.not-won ul { list-style: none; margin: .3rem 0 0; padding: 0; } .not-won a { display: inline-block; padding: .35rem 0; }
+.batch .notice { margin: 0; }
 .patterns { margin-bottom: 1.25rem; }
 .patterns h2 { font-size: 1.15rem; }
 .patterns ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: .75rem; }
