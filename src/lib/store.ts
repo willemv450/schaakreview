@@ -1,6 +1,6 @@
 import { del, entries, get, set, update } from 'idb-keyval'
 import type { Color, Label } from './analysis'
-import { addResult, complete, dayOf, type Days, type Session, type ThemeStats } from './daily'
+import { addResult, alsoDone, complete, dayOf, type Days, type Practiced, type Session, type ThemeStats } from './daily'
 import { factsOf, type GameFacts } from './facts'
 import { t, type Lang } from './i18n'
 import type { LessonState, LessonStates } from './lessons/types'
@@ -77,8 +77,21 @@ export const mergeLesson = (old: LessonState = {}, change: LessonState): LessonS
   ({ ...old, ...change, ...(change.score !== undefined && { score: Math.max(change.score, old.score ?? 0) }) })
 export const getLessons = async () => (await get<LessonStates>('lessonProgress')) ?? {}
 /** Werkt één les bij. De beste quizscore blijft staan, ook als je de les nog eens doet. */
-export const saveLesson = (id: string, change: LessonState) =>
-  update<LessonStates>('lessonProgress', (old = {}) => ({ ...old, [id]: mergeLesson(old[id], change) }))
+export async function saveLesson(id: string, change: LessonState) {
+  await update<LessonStates>('lessonProgress', (old = {}) => ({ ...old, [id]: mergeLesson(old[id], change) }))
+  if (change.doneAt) await countToday(id, change.doneAt)
+}
+
+/** Wanneer je een variant of eindspel voor het laatst uitspeelde, met of zonder fouten. */
+export const getPracticed = async () => (await get<Practiced>('practicedAt')) ?? {}
+export async function recordPracticed(key: string) {
+  const at = Date.now()
+  await update<Practiced>('practicedAt', (old = {}) => ({ ...old, [key]: at }))
+  await countToday(key, at)
+}
+async function countToday(key: string, at: number) {
+  if (await get('trainingSession')) await updateSession(alsoDone(key, at, dayOf(new Date())))
+}
 
 /** Je laatste uitslagen per puzzelthema, voor de keuze van de dagelijkse training. */
 export const getThemes = async () => (await get<ThemeStats>('themeStats')) ?? {}
@@ -94,9 +107,9 @@ export async function updateSession(change: (s: Session) => Session, now = new D
   return after
 }
 
-const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays)$/
+const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt)$/
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
-const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts', 'trainingDays']
+const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts', 'trainingDays', 'practicedAt']
 
 export async function exportBackup(): Promise<string> {
   const data = Object.fromEntries((await entries()).filter(([k]) => BACKUP_KEY.test(String(k))))

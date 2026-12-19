@@ -1,12 +1,13 @@
 import { Chess } from 'chess.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Color } from '../lib/analysis'
+import { endgameKey } from '../lib/daily'
 import { checkGoal, HOLD, probe, startFen, type Endgame } from '../lib/endgames'
 import { Engine } from '../lib/engine'
 import { t, tr, type Text } from '../lib/i18n'
 import { applyUci } from '../lib/review'
 import { play, playMove } from '../lib/sound'
-import { recordProgress } from '../lib/store'
+import { recordPracticed, recordProgress } from '../lib/store'
 import { Board } from './Board'
 
 type Phase = 'mine' | 'waiting' | 'failed' | 'done'
@@ -85,6 +86,7 @@ export function EndgameTrainer({ endgame, side, after, onDone }: { endgame: Endg
     setPhase('done')
     setMessage(endgame.goal === 'mate' ? t(`Mate in ${moves} moves!`, `Mat in ${moves} zetten!`) : endgame.goal === 'promotion' ? t('Your pawn made it. Well done!', 'Je pion is binnen. Goed gedaan!') : t('Draw held!', 'Remise gehouden!'))
     recordProgress('endgameProgress', endgame.id)
+    recordPracticed(endgameKey(endgame.id))
     onDone?.()
   }
 

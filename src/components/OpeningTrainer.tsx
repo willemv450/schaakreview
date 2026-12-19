@@ -4,7 +4,7 @@ import { prettySan } from '../lib/explain'
 import { t, tr } from '../lib/i18n'
 import { itemsOf, parseLine, type Opening, type Trap } from '../lib/openings'
 import { play, playMove } from '../lib/sound'
-import { recordProgress, type Progress } from '../lib/store'
+import { recordPracticed, recordProgress, type Progress } from '../lib/store'
 import { saying } from '../lib/tyrone'
 import { Board } from './Board'
 import { Icon } from './Icon'
@@ -60,7 +60,7 @@ export function OpeningTrainer({ opening, initial, quizScore, only, after, onDon
     setPly(ply + 1)
     if (ply + 1 < moves.length) return
     play('right', 0.2)
-    if (!learn) onDone?.()
+    if (!learn) { recordPracticed(items[index].key); onDone?.() }
     if (!learn && !errors) {
       const { key } = items[index]
       recordProgress('openingProgress', key)

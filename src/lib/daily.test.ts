@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Game } from './chesscom'
 import {
-  addPuzzle, addResult, chooseLesson, chooseMistakes, chooseOpening, chooseTheme, complete, createSession, dayOf, explain, finishPart, missedTheme, needsNew, nextPart,
+  addPuzzle, addResult, alsoDone, chooseLesson, chooseMistakes, chooseOpening, chooseTheme, complete, createSession, dayOf, explain, finishPart, missedTheme, needsNew, nextPart,
   partDone, partName, partText, reason, started, streak, usable, type Known, type LessonPart, type Session,
 } from './daily'
 import { ENDGAMES } from './endgames'
@@ -15,7 +15,7 @@ vi.mock('idb-keyval', () => ({
   get: async (k: string) => structuredClone(db.get(k)), set: async (k: string, v: unknown) => { db.set(k, structuredClone(v)) }, del: async (k: string) => { db.delete(k) },
   entries: async () => [...db.entries()], update: async (k: string, f: (old: unknown) => unknown) => { db.set(k, structuredClone(f(structuredClone(db.get(k))))) },
 }))
-import { DEFAULT_STATS, exportBackup, getDaily, getThemes, importBackup, recordThemes, saveSession, updateSession, type Mistake, type Summary } from './store'
+import { DEFAULT_STATS, exportBackup, getDaily, getThemes, importBackup, getPracticed, recordPracticed, recordThemes, saveLesson, saveSession, updateSession, type Mistake, type Summary } from './store'
 
 beforeEach(() => db.clear())
 afterEach(() => setLang('en'))
@@ -28,7 +28,7 @@ const game = (o: { me?: 'w' | 'b'; result?: string; opening?: string; tempo?: st
   return { id: String(++n), url: '', pgn: '', endTime: o.time ?? NOW.getTime() - n * 1000, timeClass: tempo, timeControl: '60', rated: true, opening, white: me === 'w' ? ik : zij, black: me === 'w' ? zij : ik }
 }
 const many = (count: number, o: Parameters<typeof game>[0]) => Array.from({ length: count }, () => game(o))
-const known = (o: Partial<Known> = {}): Known => ({ games: [], username: 'ik', side: 'both', summaries: {}, mistakes: {}, openings: {}, endgames: {}, lessons: {}, themes: {}, ...o })
+const known = (o: Partial<Known> = {}): Known => ({ games: [], username: 'ik', side: 'both', summaries: {}, mistakes: {}, openings: {}, endgames: {}, lessons: {}, practiced: {}, themes: {}, ...o })
 
 /** Wit kan met de paardzet naar c7 koning en toren tegelijk aanvallen. */
 const FORK = { fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1', best: 'd5c7' }
@@ -99,6 +99,16 @@ describe('opening', () => {
     expect(chooseOpening(known({ games, openings: all })).opening).toBe(vienna.id)
     expect(chooseOpening(known({ games, side: 'b', openings: all }))).toMatchObject({ opening: caro.id, item: itemsOf(caro)[2].key })
   })
+  it('geeft na een variant met fouten de volgende keer een andere', () => {
+    const practiced = { [`${caro.id}:0`]: 5 }
+    expect(chooseOpening(known({ games, practiced })).item).toBe(itemsOf(caro)[1].key)
+  })
+  it('laat een geoefende variant pas terugkomen als alles van je eigen openingen geoefend is, de langst geleden geoefende eerst', () => {
+    const all = [...itemsOf(caro), ...itemsOf(vienna)].map((x) => x.key), practiced: Record<string, number> = {}, order: string[] = []
+    for (let day = 1; day <= all.length + 2; day++) { const { item } = chooseOpening(known({ games, practiced })); order.push(item); practiced[item] = day * DAY }
+    expect(order.slice(0, all.length)).toEqual(all)
+    expect(order.slice(all.length)).toEqual(all.slice(0, 2))
+  })
   it('kiest zonder genoeg partijen de eerste open opening en zegt dat het algemeen is', () => {
     expect(chooseOpening(known())).toEqual({ opening: OPENINGS[0].id, item: `${OPENINGS[0].id}:0`, why: null })
     const all = Object.fromEntries(OPENINGS.flatMap((o) => itemsOf(o).map((x) => [x.key, 1])))
@@ -117,18 +127,39 @@ describe('les over tijd of eindspel', () => {
     const old = many(40, { result: 'timeout', time: at - 100 * DAY }), recent = lost(1, 11, { tempo: 'rapid' })
     expect(chooseLesson(known({ games: [...old, ...recent] }), at).why).toEqual({ tempo: 'rapid', onTime: 1, losses: 12, because: 'rare' })
   })
-  it('geeft elke tijdles hooguit eens per week, nieuwe eerst', () => {
-    const games = lost(9, 1), done = (days: number[]) => Object.fromEntries(days.map((d, i) => [tempo[i].id, { doneAt: at - d * DAY, score: 3 }]))
-    expect(chooseLesson(known({ games, lessons: done([1]) }), at).id).toBe(tempo[1].id)
-    expect(chooseLesson(known({ games, lessons: done([8, 9, 2]) }), at).id).toBe(tempo[1].id)
-    expect(chooseLesson(known({ games, lessons: done([1, 2, 3]) }), at)).toMatchObject({ id: endings[0].id, why: { because: 'recent' } })
+  const own = (o: Partial<Known>, days: number) => {
+    const k = known(o), ids: string[] = []
+    for (let d = 0; d < days; d++) {
+      const { type, id } = chooseLesson(k, at)
+      ids.push(id)
+      if (type === 'lesson') k.lessons[id] = { doneAt: at + d * DAY, score: 3 }
+      else k.practiced[`endgame:${id}`] = at + d * DAY
+    }
+    return ids
+  }
+  const order = [...tempo, ...endings, ...lessonsOf('tactics'), ...lessonsOf('strategy'), ...lessonsOf('masters')].map((l) => l.id)
+  it('laat een les pas terugkomen als alle andere passende lessen en eindspelen gedaan zijn', () => {
+    const all = [...order, ...ENDGAMES.map((e) => e.id)]
+    expect(order).toHaveLength(35)
+    expect(own({ games: lost(9, 1), lessons: {}, practiced: {} }, all.length + 3)).toEqual([...all, ...all.slice(0, 3)])
   })
-  it('geeft met te weinig verliespartijen een algemeen eindspel: eerst de lessen, dan tegen de computer', () => {
-    expect(chooseLesson(known({ games: lost(9, 0) }), at)).toEqual({ type: 'lesson', id: endings[0].id, why: null })
-    const lessons = Object.fromEntries(endings.map((l) => [l.id, { doneAt: 1 }]))
+  it('zet de tijdlessen achteraan als je bijna nooit op tijd verliest, en zegt dan waarom ze toch komen', () => {
+    const games = lost(1, 11), lessons = Object.fromEntries(order.slice(3).map((id) => [id, { doneAt: 1 }]))
+    expect(own({ games, lessons: {}, practiced: {} }, 35).slice(32)).toEqual(tempo.map((l) => l.id))
+    expect(chooseLesson(known({ games, lessons }), at)).toMatchObject({ id: tempo[0].id, why: { because: 'last' } })
+  })
+  it('zegt het als de tijdlessen gedaan zijn, en als alles gedaan is', () => {
+    const games = lost(9, 1), some = Object.fromEntries(tempo.map((l) => [l.id, { doneAt: at }]))
+    expect(chooseLesson(known({ games, lessons: some }), at)).toMatchObject({ id: endings[0].id, why: { because: 'recent' } })
+    const lessons = Object.fromEntries(order.map((id, i) => [id, { doneAt: 100 - i }])), practiced = Object.fromEntries(ENDGAMES.map((e) => [`endgame:${e.id}`, 500]))
+    expect(chooseLesson(known({ games, lessons, practiced }), at)).toMatchObject({ id: order[34], why: { because: 'again' } })
+  })
+  it('gebruikt ook eerdere eindspelen zonder datum', () => {
+    const lessons = Object.fromEntries(order.map((id) => [id, { doneAt: 1 }]))
     expect(chooseLesson(known({ lessons }), at)).toEqual({ type: 'play', id: ENDGAMES[0].id, why: null })
     expect(chooseLesson(known({ lessons, endgames: { [ENDGAMES[0].id]: 1 } }), at).id).toBe(ENDGAMES[1].id)
   })
+  it('geeft met te weinig verliespartijen een algemene les', () => expect(chooseLesson(known({ games: lost(9, 0) }), at)).toEqual({ type: 'lesson', id: endings[0].id, why: null }))
   it('kent bij een tempo zonder lessen geen tijdles', () => expect(chooseLesson(known({ games: lost(10, 0, { tempo: 'daily' }) }), at).why).toBeNull())
 })
 
@@ -231,9 +262,9 @@ describe('uitleg van Tyrone', () => {
   })
   it('verschilt per taal voor elke reden en elk onderdeel', async () => {
     const base = { kind: 'lesson', type: 'play', id: ENDGAMES[0].id } as const
-    const why = (because: 'often' | 'rare' | 'recent'): LessonPart => ({ ...base, why: { tempo: 'blitz', onTime: 2, losses: 20, because } })
+    const why = (because: 'often' | 'rare' | 'recent' | 'last' | 'again'): LessonPart => ({ ...base, why: { tempo: 'blitz', onTime: 2, losses: 20, because } })
     const s = await make(full()), m = await make(known(reviewed([[mistake(2), mistake(4), mistake(6)]])))
-    for (const p of [...s.parts, ...m.parts, why('often'), why('rare'), why('recent')]) {
+    for (const p of [...s.parts, ...m.parts, why('often'), why('rare'), why('recent'), why('last'), why('again')]) {
       const both = (['en', 'nl'] as Lang[]).map((l) => { setLang(l); return [reason(p), partText(p), partName(p)] })
       if (both[0][0]) expect(both[0][0]).not.toBe(both[1][0])
       expect(both.flat().every((x) => x === null || (x.length > 2 && !x.includes('undefined')))).toBe(true)
@@ -255,6 +286,40 @@ describe('opslag', () => {
     expect(Object.keys((await getDaily()).days)).toEqual(['2026-12-20'])
     await updateSession(finishPart('lesson', 5), new Date(NOW.getTime() + 3 * DAY))
     expect(Object.keys((await getDaily()).days)).toEqual(['2026-12-20'])
+  })
+  it('telt mee wat je buiten de training om doet: de les, de variant en het eindspel van vandaag', async () => {
+    const s = await make(), today = s.day
+    const { id } = s.parts[3], { item } = s.parts[2]
+    expect(alsoDone(id, 7, today)(s).parts[3].doneAt).toBe(7)
+    expect(alsoDone(item, 8, today)(s).parts[2].doneAt).toBe(8)
+    const play = { ...s, parts: [s.parts[0], s.parts[1], s.parts[2], { kind: 'lesson', type: 'play', id: ENDGAMES[0].id, why: null }] } as Session
+    expect(alsoDone(`endgame:${ENDGAMES[0].id}`, 9, today)(play).parts[3].doneAt).toBe(9)
+    expect(alsoDone('iets-anders', 9, today)(s)).toBe(s)
+    // Aan de training van gisteren die je nooit begon, verandert niets: die wordt toch vervangen.
+    expect(alsoDone(id, 9, '2026-12-20')(s)).toBe(s)
+    expect(alsoDone(id, 9, '2026-12-20')(addPuzzle('theme', true)(s)).parts[3].doneAt).toBe(9)
+  })
+  it('zet een les van de lessenpagina en een geoefende variant meteen in de training', async () => {
+    const s = await make(known(), undefined, new Date())
+    await saveSession(s)
+    await saveLesson(s.parts[3].id, { step: 2 })
+    expect((await getDaily()).session!.parts[3].doneAt).toBeUndefined()
+    await saveLesson(s.parts[3].id, { doneAt: 77, score: 2 })
+    await recordPracticed(s.parts[2].item)
+    expect((await getDaily()).session!.parts.map((p) => partDone(p))).toEqual([false, false, true, true])
+    expect(Object.keys(await getPracticed())).toEqual([s.parts[2].item])
+  })
+  it('maakt buiten de training om geen training aan', async () => {
+    await saveLesson('fork', { doneAt: 77, score: 2 })
+    await recordPracticed('endgame:kq')
+    expect(db.has('trainingSession')).toBe(false)
+  })
+  it('neemt de oefendata mee in de back-up en voegt ze samen', async () => {
+    db.set('practicedAt', { a: 1, b: 2 })
+    const backup = await exportBackup()
+    db.set('practicedAt', { b: 3, c: 4 })
+    await importBackup(backup)
+    expect(await getPracticed()).toEqual({ a: 1, b: 2, c: 4 })
   })
   it('doet niets zonder training', async () => {
     expect(await updateSession(finish)).toBeUndefined()

@@ -97,7 +97,9 @@ export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }:
     const m = applyUci(fr.fen, uci)
     const san = prettySan(m.san)
     playMove(m.san)
-    if (fr.goals.includes(m.after)) return settle({ right: true })
+    const goal = fr.goals.indexOf(m.after)
+    // De uitleg past bij de eerste goede zet; die staat daarna ook op het bord.
+    if (goal >= 0) return settle({ right: true, also: goal ? m.san : undefined })
     if (new Chess(m.after).isCheckmate()) return settle({ right: true, also: m.san })
     const spot = { fen: m.after, last: m.from + m.to, text: '', marks: [] }
     const before = evalOf(fr.fen)!.score

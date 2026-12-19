@@ -16,7 +16,7 @@ import { t, tr } from '../lib/i18n'
 import { LESSONS, type LessonStates } from '../lib/lessons'
 import { OPENINGS } from '../lib/openings'
 import { applyResult, takePuzzle } from '../lib/puzzles'
-import { getDaily, getLessons, getProgress, getStats, getSummaries, getThemes, getTrainingProgress, recordMistake, recordThemes, saveSession, saveStats, updateSession, type Progress, type Settings } from '../lib/store'
+import { getDaily, getLessons, getPracticed, getProgress, getStats, getSummaries, getThemes, getTrainingProgress, recordMistake, recordThemes, saveSession, saveStats, updateSession, type Progress, type Settings } from '../lib/store'
 
 const HOME = '#/training/vandaag'
 export const PART_ICON: Record<PartKind, IconName> = { mistakes: 'mistakes', theme: 'puzzle', opening: 'openings', lesson: 'lessons' }
@@ -34,8 +34,8 @@ async function compose(settings: Settings, signal: AbortSignal, old?: Session): 
     await syncGames(username, () => {}, signal).catch(() => {})
     games = await cachedGames(username)
   }
-  const [summaries, mistakes, training, lessons, themes, stats] = await Promise.all([getSummaries(), getProgress(), getTrainingProgress(), getLessons(), getThemes(), getStats()])
-  return createSession({ games, username, side, summaries, mistakes, ...training, lessons, themes }, stats, (theme, s) => takePuzzle(theme, side, s), new Date(), old)
+  const [summaries, mistakes, training, lessons, practiced, themes, stats] = await Promise.all([getSummaries(), getProgress(), getTrainingProgress(), getLessons(), getPracticed(), getThemes(), getStats()])
+  return createSession({ games, username, side, summaries, mistakes, ...training, lessons, practiced, themes }, stats, (theme, s) => takePuzzle(theme, side, s), new Date(), old)
 }
 
 /** De training van vandaag. `part` is het onderdeel (1 tot 4); zonder `part` zie je het overzicht. */

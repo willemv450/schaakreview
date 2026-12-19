@@ -55,6 +55,18 @@ describe('lessen', () => {
   it('hebben per speeltempo drie lessen', () => {
     expect(lessonsOf('tempo').map((l) => l.tempo)).toEqual(['bullet', 'bullet', 'bullet', 'blitz', 'blitz', 'blitz', 'rapid', 'rapid', 'rapid'])
   })
+  it('stellen in de quiz nooit dezelfde vraag als eerder in de les', () => {
+    const twice = LESSONS.flatMap((l) => {
+      const asked = [...frames(l.steps, l.side), ...frames(l.quiz, l.side)].flatMap((f) => (f.goals.length ? [f.goals[0]] : []))
+      return asked.some((x, i) => asked.indexOf(x) !== i) ? [l.id] : []
+    })
+    expect(twice).toEqual([])
+  })
+  it('leggen uit in hooguit drie zinnen, en wijzen in elke stap iets aan', () => {
+    const count = (text: string) => text.replace(/\[[^\]]+\]/g, 'x').split(/[.!?](?:\s|$)/).filter((x) => x.trim()).length
+    expect(parts.flatMap((p) => p.texts.flat().filter((x) => count(x) > 3).map((x) => `${p.where}: ${x}`))).toEqual([])
+    expect(parts.filter((p) => p.where.includes('stap') && !p.s.marks).map((p) => p.where)).toEqual([])
+  })
   it('maken een onmogelijke zet onmogelijk', () => {
     expect(() => frames([{ fen: 'start', moves: 'e4 e5 Ke3' }], 'w')).toThrow()
   })
