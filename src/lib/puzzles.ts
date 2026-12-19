@@ -52,6 +52,10 @@ export const SETS: Record<'middenspel' | 'eindspel', [theme: string, name: Text,
   ],
 }
 
+export const themeName = (theme: string): Text => [...THEMES, ...SETS.middenspel, ...SETS.eindspel].find(([id]) => id === theme)?.[1] ?? ['Puzzles', 'Puzzels']
+/** Thema's waarin je beter of slechter kunt zijn. Een spelfase of "alles door elkaar" hoort daar niet bij. */
+export const TRAINABLE: string[] = [...THEMES, ...SETS.middenspel].map(([id]) => id).filter((id) => !['mix', 'opening', 'endgame', 'middlegame'].includes(id))
+
 export interface LibraryPuzzle { id: string; side: Color; rating: number; themes: string[]; row: string }
 
 /** Regels uit public/puzzles.csv: id, stelling, zetten, rating, thema's. Zie scripts/kies-puzzels.mjs. */

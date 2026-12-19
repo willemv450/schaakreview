@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Color } from '../lib/analysis'
 import { checkGoal, HOLD, probe, startFen, type Endgame } from '../lib/endgames'
 import { Engine } from '../lib/engine'
@@ -14,7 +14,7 @@ const GOAL: Record<Endgame['goal'], Text> = { mate: ['Give mate.', 'Zet mat.'], 
 const FAILED: Record<Endgame['goal'], Text> = { mate: ['This throws away the win.', 'Hiermee geef je de winst weg.'], promotion: ['This throws away the win.', 'Hiermee geef je de winst weg.'], draw: ['This loses the position.', 'Hiermee verlies je de stelling.'] }
 
 /** Jij speelt tegen Stockfish; de tablebase bewaakt of je het resultaat nog vasthoudt. */
-export function EndgameTrainer({ endgame, side }: { endgame: Endgame; side: Color }) {
+export function EndgameTrainer({ endgame, side, after, onDone }: { endgame: Endgame; side: Color; after?: ReactNode; onDone?: () => void }) {
   const start = startFen(endgame, side)
   const [state, setState] = useState<{ fen: string; last?: string; moves: number }>({ fen: start, moves: 0 })
   const [phase, setPhase] = useState<Phase>('mine')
@@ -85,6 +85,7 @@ export function EndgameTrainer({ endgame, side }: { endgame: Endgame; side: Colo
     setPhase('done')
     setMessage(endgame.goal === 'mate' ? t(`Mate in ${moves} moves!`, `Mat in ${moves} zetten!`) : endgame.goal === 'promotion' ? t('Your pawn made it. Well done!', 'Je pion is binnen. Goed gedaan!') : t('Draw held!', 'Remise gehouden!'))
     recordProgress('endgameProgress', endgame.id)
+    onDone?.()
   }
 
   async function showHint() {
@@ -106,7 +107,7 @@ export function EndgameTrainer({ endgame, side }: { endgame: Endgame; side: Colo
           <p>{message || (state.moves ? t(`${state.moves} ${state.moves === 1 ? 'move' : 'moves'} played.`, `${state.moves} ${state.moves === 1 ? 'zet' : 'zetten'} gespeeld.`)
             : side === 'w' ? t('You play White and it is your move.', 'Jij speelt wit en bent aan zet.') : t('You play Black and it is your move.', 'Jij speelt zwart en bent aan zet.'))}</p>
           <div className="actions">
-            {phase === 'done' ? <><button className="primary" autoFocus onClick={reset}>{t('Once more', 'Nog een keer')}</button><a className="button" href="#/training/eindspel">{t('Another endgame', 'Ander eindspel')}</a></> : <>
+            {phase === 'done' ? <>{after}<button className={after ? '' : 'primary'} autoFocus={!after} onClick={reset}>{t('Once more', 'Nog een keer')}</button>{!after && <a className="button" href="#/training/eindspel">{t('Another endgame', 'Ander eindspel')}</a>}</> : <>
               <button onClick={showHint} disabled={phase !== 'mine' || !!hint}>{t('Show a good move', 'Toon een goede zet')}</button>
               <button onClick={reset} disabled={!state.moves}>{t('Restart', 'Opnieuw')}</button>
             </>}

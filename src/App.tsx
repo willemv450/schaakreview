@@ -3,7 +3,9 @@ import { Icon, type IconName } from './components/Icon'
 import { setLang, t, tr, type Text } from './lib/i18n'
 import { setJokes } from './lib/tyrone'
 import { play, setSoundEnabled } from './lib/sound'
+import { dayOf } from './lib/daily'
 import { DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
+import { DailyPage } from './pages/DailyPage'
 import { GamesPage } from './pages/GamesPage'
 import { HomePage } from './pages/HomePage'
 import { LessonsPage } from './pages/LessonsPage'
@@ -20,7 +22,7 @@ const MENU: Item[] = [
   { key: 'home', href: '#/', icon: 'home', text: ['Home', 'Start'] },
   { key: 'partijen', href: '#/partijen', icon: 'games', text: ['Games', 'Partijen'] },
   { key: 'puzzels', href: '#/puzzels/fouten', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzels/fouten', ['My mistakes', 'Mijn fouten'], 'mistakes'], ['#/puzzels/lichess', ['At your level', 'Op jouw niveau'], 'level']] },
-  { key: 'training', href: '#/lessen', icon: 'training', text: ['Training', 'Training'], sub: [['#/lessen', ['Lessons', 'Lessen'], 'lessons'], ['#/training/middenspel', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/eindspel', ['Endgame', 'Eindspel'], 'endgame']] },
+  { key: 'training', href: '#/lessen', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/vandaag', ['Today', 'Vandaag'], 'today'], ['#/lessen', ['Lessons', 'Lessen'], 'lessons'], ['#/training/middenspel', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/eindspel', ['Endgame', 'Eindspel'], 'endgame']] },
   { key: 'insights', href: '#/insights', icon: 'insights', text: ['Insights', 'Inzichten'] },
 ]
 
@@ -33,6 +35,13 @@ export function App() {
     addEventListener('hashchange', onHash)
     getSettings().then(setSettings, () => setSettings(DEFAULT_SETTINGS))
     return () => removeEventListener('hashchange', onHash)
+  }, [])
+  // Op de telefoon blijft de site soms dagen open staan: op een nieuwe dag horen een nieuwe training en reeks.
+  const [day, setDay] = useState(() => dayOf(new Date()))
+  useEffect(() => {
+    const onShow = () => { if (!document.hidden) setDay(dayOf(new Date())) }
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
   }, [])
   useEffect(() => { if (settings) setSoundEnabled(settings.sound) }, [settings])
 
@@ -72,11 +81,12 @@ export function App() {
         {page === 'partij' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
           : page === 'puzzels' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'lichess' ? 'lichess' : 'fouten'} onlyGame={a === 'fouten' ? b : undefined} first={a === 'lichess' ? b : undefined} settings={settings} onChange={change} />
           : page === 'lessen' ? <LessonsPage category={a} item={b} settings={settings} />
+          : page === 'training' && a === 'vandaag' ? <DailyPage key={b ?? day} part={b} settings={settings} />
           : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />
           : page === 'instellingen' ? <SettingsPage settings={settings} onChange={change} />
           : page === 'partijen' ? <GamesPage settings={settings} />
           : page === 'insights' ? <InsightsPage settings={settings} />
-          : <HomePage settings={settings} />}
+          : <HomePage key={day} settings={settings} />}
       </main>
     </div>
   )

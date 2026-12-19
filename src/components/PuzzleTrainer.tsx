@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../lib/i18n'
 import { applyResult, takePuzzle, type Puzzle } from '../lib/puzzles'
-import { DEFAULT_STATS, getStats, saveStats, type PuzzleStats, type Settings } from '../lib/store'
+import { DEFAULT_STATS, getStats, recordThemes, saveStats, type PuzzleStats, type Settings } from '../lib/store'
 import { PuzzleSolver } from './PuzzleSolver'
 
 /** Puzzels over één thema of opening. Geef een `key` mee met thema en kleur om opnieuw te beginnen. */
@@ -59,6 +59,7 @@ export function PuzzleTrainer({ theme, side, first, children }: { theme: string;
         statsRef.current = s
         setStats(s)
         saveStats(s)
+        recordThemes(puzzle.themes, ok)
       }}>{info}</PuzzleSolver>
   )
 }

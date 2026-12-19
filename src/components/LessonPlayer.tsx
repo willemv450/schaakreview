@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import { keyTarget } from '../lib/browse'
 import { evalText, type Shape } from '../lib/coach'
@@ -23,8 +23,11 @@ interface Speech { mood: Mood; title?: string; text?: string; note?: string; jok
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** `back`: waar de knop na afloop heen gaat, voor een quiz die niet bij een lescategorie hoort. */
-export function LessonPlayer({ lesson, startAt = 0, next, back }: { lesson: Lesson; startAt?: number; next?: Lesson; back?: { href: string; name: string } }) {
+/**
+ * `back`: waar de knop na afloop heen gaat, voor een quiz die niet bij een lescategorie hoort.
+ * `after` en `onDone`: voor de dagelijkse training, die zelf bepaalt wat er na de les komt.
+ */
+export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }: { lesson: Lesson; startAt?: number; next?: Lesson; back?: { href: string; name: string }; after?: ReactNode; onDone?: () => void }) {
   const { steps, quiz } = lesson
   const frs = useMemo(() => [...frames(steps, lesson.side), ...frames(quiz, lesson.side)], [lesson])
   const total = frs.length
@@ -79,7 +82,8 @@ export function LessonPlayer({ lesson, startAt = 0, next, back }: { lesson: Less
     saved.current = true
     saveLesson(lesson.id, { step: undefined, score, doneAt: Date.now() })
     playSound('end')
-  }, [finished, lesson.id, score])
+    onDone?.()
+  }, [finished, lesson.id, score, onDone])
 
   function settle(a: Answer) {
     setAnswers((all) => ({ ...all, [pos]: a }))
@@ -203,11 +207,12 @@ export function LessonPlayer({ lesson, startAt = 0, next, back }: { lesson: Less
           )}
           <div className="actions">
             {finished ? <>
-              {next && <a className="button primary" href={`#/lessen/${next.category}/${next.id}`}>{t('Next lesson', 'Volgende les')}: {tr(next.name)}</a>}
-              {lesson.theme && <a className="button" href={`#/lessen/puzzels/${lesson.theme}`}>{t('Practise with puzzles', 'Oefen met puzzels')}</a>}
+              {after}
+              {!after && next && <a className="button primary" href={`#/lessen/${next.category}/${next.id}`}>{t('Next lesson', 'Volgende les')}: {tr(next.name)}</a>}
+              {!after && lesson.theme && <a className="button" href={`#/lessen/puzzels/${lesson.theme}`}>{t('Practise with puzzles', 'Oefen met puzzels')}</a>}
               <button onClick={again}>{t('Do it again', 'Nog een keer')}</button>
-              {back ? <a className="button primary" href={back.href}>{back.name}</a>
-                : <a className="button" href={`#/lessen/${lesson.category}`}>{t('Back to', 'Terug naar')} {tr(CATEGORIES.find(([c]) => c === lesson.category)![1])}</a>}
+              {!after && (back ? <a className="button primary" href={back.href}>{back.name}</a>
+                : <a className="button" href={`#/lessen/${lesson.category}`}>{t('Back to', 'Terug naar')} {tr(CATEGORIES.find(([c]) => c === lesson.category)![1])}</a>)}
             </> : miss && !checking ? <>
               <button key="retry" className="primary" autoFocus onClick={retry}>{t('Try again', 'Probeer opnieuw')}</button>
               <button onClick={reveal}>{t('Show the move', 'Toon de zet')}</button>
@@ -218,7 +223,7 @@ export function LessonPlayer({ lesson, startAt = 0, next, back }: { lesson: Less
               {asked && waiting && <button disabled={checking} onClick={reveal}>{t('Show the move', 'Toon de zet')}</button>}
             </>}
           </div>
-          {finished && lesson.practice && <div className="practice">
+          {finished && !after && lesson.practice && <div className="practice">
             <b>{t('Practise this against the computer', 'Oefen dit tegen de computer')}</b>
             <ul>{ENDGAMES.filter((e) => lesson.practice!.includes(e.id)).map((e) => <li key={e.id}><a href={`#/training/eindspel/${e.id}`}>{tr(e.name)}</a></li>)}</ul>
           </div>}

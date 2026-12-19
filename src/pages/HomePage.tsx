@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { dayOf, complete, needsNew, nextPart, partDone, partName, PART_NAME, started, streak, type Days, type PartKind, type Session } from '../lib/daily'
 import { cachedGames, colorOf, dayFormat, RESULT, resultOf, sides, speedName, type Game } from '../lib/chesscom'
 import { t, tr } from '../lib/i18n'
 import { LESSONS, nextLesson, type LessonStates } from '../lib/lessons'
 import { mistakePuzzles, takePuzzle, type Puzzle } from '../lib/puzzles'
 import { lessonProgress, mainTimeClass, nextOpening, ratingSeries, type RatingPoint } from '../lib/stats'
-import { getLessons, getProgress, getStats, getSummaries, getTrainingProgress, type MistakeProgress, type Progress, type PuzzleStats, type Settings, type Summary } from '../lib/store'
+import { getDaily, getLessons, getProgress, getStats, getSummaries, getTrainingProgress, type MistakeProgress, type Progress, type PuzzleStats, type Settings, type Summary } from '../lib/store'
 import { Icon, type IconName } from '../components/Icon'
 import { MiniBoard } from '../components/MiniBoard'
 import { useGames } from '../components/useGames'
+import { dayCount, PART_ICON } from './DailyPage'
 
 const DAY = 86_400_000
 
-interface Saved { summaries: Record<string, Summary>; stats: PuzzleStats; mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates }
+interface Saved { summaries: Record<string, Summary>; stats: PuzzleStats; mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates; session?: Session; days: Days }
 
 export function HomePage({ settings }: { settings: Settings }) {
   const { username } = settings
@@ -19,8 +21,8 @@ export function HomePage({ settings }: { settings: Settings }) {
   const [saved, setSaved] = useState<Saved | null>(null)
 
   useEffect(() => {
-    Promise.all([getSummaries(), getStats(), getProgress(), getTrainingProgress(), getLessons()])
-      .then(([summaries, stats, mistakes, training, lessons]) => setSaved({ summaries, stats, mistakes, ...training, lessons }))
+    Promise.all([getSummaries(), getStats(), getProgress(), getTrainingProgress(), getLessons(), getDaily()])
+      .then(([summaries, stats, mistakes, training, lessons, daily]) => setSaved({ summaries, stats, mistakes, ...training, lessons, ...daily }))
   }, [])
 
   return (
@@ -30,6 +32,7 @@ export function HomePage({ settings }: { settings: Settings }) {
         {username && <p className="muted">{username}</p>}
       </div>
       <div className="home-grid">
+        <TodayCard saved={saved} />
         <GamesCard username={username} games={games} syncing={syncing} error={error} retry={retry} summaries={saved?.summaries} />
         <PuzzleCard settings={settings} saved={saved} />
         <LessonCard settings={settings} saved={saved} />
@@ -88,6 +91,33 @@ function GamesCard({ username, games, syncing, error, retry, summaries }: { user
         })}
       </ul>
     </Card>
+  )
+}
+
+const KINDS: PartKind[] = ['mistakes', 'theme', 'opening', 'lesson']
+
+/** De training van vandaag: wat er klaar is en je reeks. De training zelf wordt pas gemaakt als je hem opent. */
+function TodayCard({ saved }: { saved: Saved | null }) {
+  const today = dayOf(new Date()), days = saved?.days ?? {}, run = streak(days, today)
+  const session = saved && !needsNew(saved.session, days, today) ? saved.session : undefined
+  const ready = !!session && complete(session), busy = !!session && started(session)
+  const done = session?.parts.filter(partDone).length ?? 0
+  const text = ready ? t('Finished for today. There is a new training tomorrow.', 'Klaar voor vandaag. Morgen staat er een nieuwe.')
+    : busy ? t(`${done} of 4 parts done. Pick up where you left off.`, `${done} van 4 onderdelen klaar. Ga verder waar je was.`)
+    : t('Four short parts, chosen from your own games. 10 to 20 minutes.', 'Vier korte onderdelen, gekozen uit je eigen partijen. 10 tot 20 minuten.')
+  return (
+    <section className="home-card today-card">
+      <h2><Icon name="today" />{t('Today’s training', 'Training van vandaag')}</h2>
+      <p>{text}</p>
+      <ol className="today-parts">{KINDS.map((k, i) => {
+        const part = session?.parts[i], ok = !!part && partDone(part)
+        return <li key={k} className={ok ? 'known' : 'muted'}><Icon name={ok ? 'check' : PART_ICON[k]} /> {part ? partName(part) : tr(PART_NAME[k])}</li>
+      })}</ol>
+      <div className="home-actions">
+        <a className={`button ${ready ? '' : 'primary'}`} href={busy && !ready ? `#/training/vandaag/${nextPart(session!) + 1}` : '#/training/vandaag'}>{ready ? t('See the result', 'Bekijk het resultaat') : busy ? t('Continue', 'Verder') : t('Start', 'Begin')}</a>
+        <span className="muted">{run.now ? t(`${dayCount(run.now)} in a row, best ${run.best}`, `${dayCount(run.now)} op rij, beste ${run.best}`) : t('Finish all four parts to start a streak.', 'Maak alle vier af en je reeks begint.')}</span>
+      </div>
+    </section>
   )
 }
 

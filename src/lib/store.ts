@@ -1,5 +1,6 @@
 import { del, entries, get, set, update } from 'idb-keyval'
 import type { Color, Label } from './analysis'
+import { addResult, complete, dayOf, type Days, type Session, type ThemeStats } from './daily'
 import { factsOf, type GameFacts } from './facts'
 import { t, type Lang } from './i18n'
 import type { LessonState, LessonStates } from './lessons/types'
@@ -79,9 +80,23 @@ export const getLessons = async () => (await get<LessonStates>('lessonProgress')
 export const saveLesson = (id: string, change: LessonState) =>
   update<LessonStates>('lessonProgress', (old = {}) => ({ ...old, [id]: mergeLesson(old[id], change) }))
 
-const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch)$/
+/** Je laatste uitslagen per puzzelthema, voor de keuze van de dagelijkse training. */
+export const getThemes = async () => (await get<ThemeStats>('themeStats')) ?? {}
+export const recordThemes = (themes: string[], solved: boolean) => update<ThemeStats>('themeStats', (old = {}) => addResult(old, themes, solved))
+
+export const getDaily = async () => ({ session: await get<Session>('trainingSession'), days: (await get<Days>('trainingDays')) ?? {} })
+export const saveSession = (s: Session) => set('trainingSession', s)
+/** Werkt de training bij. Is hij hiermee af, dan telt vandaag mee voor je reeks. */
+export async function updateSession(change: (s: Session) => Session, now = new Date()): Promise<Session | undefined> {
+  let before: Session | undefined, after: Session | undefined
+  await update<Session | undefined>('trainingSession', (s) => { before = s; return (after = s && change(s)) })
+  if (before && after && !complete(before) && complete(after)) await update<Days>('trainingDays', (old = {}) => ({ ...old, [dayOf(now)]: old[dayOf(now)] ?? now.getTime() }))
+  return after
+}
+
+const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays)$/
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
-const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts']
+const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts', 'trainingDays']
 
 export async function exportBackup(): Promise<string> {
   const data = Object.fromEntries((await entries()).filter(([k]) => BACKUP_KEY.test(String(k))))
@@ -105,7 +120,9 @@ export function parseBackup(text: string): Record<string, object> {
 export async function importBackup(text: string): Promise<number> {
   const data = parseBackup(text)
   for (const [key, value] of Object.entries(data))
-    await (MERGED.includes(key) ? update(key, (old) => ({ ...(old as object), ...value })) : set(key, value))
+    // Een oudere training uit de back-up mag die van vandaag niet wissen.
+    if (key === 'trainingSession') await update<Session>(key, (old) => (old && old.createdAt > (value as Session).createdAt ? old : value as Session))
+    else await (MERGED.includes(key) ? update(key, (old) => ({ ...(old as object), ...value })) : set(key, value))
   return Object.keys(data).filter((k) => k.startsWith('review:')).length
 }
 

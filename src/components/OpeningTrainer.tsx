@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import { prettySan } from '../lib/explain'
 import { t, tr } from '../lib/i18n'
@@ -16,10 +16,13 @@ function wrongUci(line: Trap, before?: string) {
   try { const m = new Chess(before).move(line.wrong); return m.from + m.to } catch { return undefined }
 }
 
-/** Eerst elke zet voorgedaan krijgen, daarna dezelfde variant uit het hoofd. */
-export function OpeningTrainer({ opening, initial, quizScore }: { opening: Opening; initial: Progress; quizScore?: number }) {
+/**
+ * Eerst elke zet voorgedaan krijgen, daarna dezelfde variant uit het hoofd.
+ * `only`, `after` en `onDone`: voor de dagelijkse training, met één variant. Klaar is: één keer uit je hoofd uitgespeeld.
+ */
+export function OpeningTrainer({ opening, initial, quizScore, only, after, onDone }: { opening: Opening; initial: Progress; quizScore?: number; only?: string; after?: ReactNode; onDone?: () => void }) {
   const items = useMemo(() => itemsOf(opening), [opening])
-  const firstOpen = items.findIndex((x) => !initial[x.key])
+  const firstOpen = items.findIndex((x) => (only ? x.key === only : !initial[x.key]))
   const [known, setKnown] = useState(initial)
   const [index, setIndex] = useState(Math.max(0, firstOpen))
   const [learn, setLearn] = useState(true)
@@ -57,6 +60,7 @@ export function OpeningTrainer({ opening, initial, quizScore }: { opening: Openi
     setPly(ply + 1)
     if (ply + 1 < moves.length) return
     play('right', 0.2)
+    if (!learn) onDone?.()
     if (!learn && !errors) {
       const { key } = items[index]
       recordProgress('openingProgress', key)
@@ -92,15 +96,16 @@ export function OpeningTrainer({ opening, initial, quizScore }: { opening: Openi
             <p>{mine && learn && <b>{prettySan(target.san)}: </b>}{text}</p>
           </Coach>
           <div className="actions">
-            {done && (learn || errors > 0) && <button className="primary" autoFocus onClick={() => restart(index, false)}>{learn ? t('Now from memory', 'Nu uit je hoofd') : t('Once more', 'Nog een keer')}</button>}
-            {done && !learn && nextItem && <button className={errors ? '' : 'primary'} onClick={() => restart(index + 1, true)}>{nextItem.trap ? t('Next: a trap', 'Nu een valkuil') : t('Next line', 'Volgende variant')}</button>}
-            {done && !learn && !nextItem && <a className={`button ${errors ? '' : 'primary'}`} href={quizHref}>{t('To the quiz', 'Naar de quiz')}</a>}
+            {done && (learn || errors > 0) && <button className={after && !learn ? '' : 'primary'} autoFocus={learn || !after} onClick={() => restart(index, false)}>{learn ? t('Now from memory', 'Nu uit je hoofd') : t('Once more', 'Nog een keer')}</button>}
+            {done && !learn && after}
+            {done && !learn && !after && nextItem && <button className={errors ? '' : 'primary'} onClick={() => restart(index + 1, true)}>{nextItem.trap ? t('Next: a trap', 'Nu een valkuil') : t('Next line', 'Volgende variant')}</button>}
+            {done && !learn && !after && !nextItem && <a className={`button ${errors ? '' : 'primary'}`} href={quizHref}>{t('To the quiz', 'Naar de quiz')}</a>}
             {!done && <button onClick={() => restart(index, !learn)}>{learn ? t('Test me', 'Overhoor me') : t('Show me', 'Doe het voor')}</button>}
             {ply > 1 && <button onClick={() => restart(index, learn)}>{t('Restart', 'Opnieuw')}</button>}
           </div>
         </div>
         <div className="line-progress"><progress value={ply} max={moves.length} aria-label={t('Progress in this line', 'Voortgang in deze variant')} /></div>
-        {[false, true].map((kind) => (
+        {!after && [false, true].map((kind) => (
           <div key={String(kind)}>
             <h2>{kind ? t('Traps', 'Valkuilen') : t('Lines', 'Varianten')}</h2>
             <ul className="variants">
@@ -115,10 +120,10 @@ export function OpeningTrainer({ opening, initial, quizScore }: { opening: Openi
           <p className="muted">{tr(opening.idea)}</p>
           <ul>{opening.plans.map((p) => <li key={p[1]}>{tr(p)}</li>)}</ul>
         </div>
-        <div className="actions">
+        {!after && <div className="actions">
           <a className="button" href={quizHref}>{t('Quiz: 3 questions', 'Quiz: 3 vragen')}{quizScore !== undefined && <span className="known">{quizScore === 3 && <Icon name="check" />} {t(`${quizScore} of 3`, `${quizScore} van 3`)}</span>}</a>
           <a className="button" href={`#/training/openingen/puzzels-${opening.id}`}>{opening.puzzles === 'opening' ? t('Opening puzzles', 'Openingspuzzels') : t('Puzzles from this opening', 'Puzzels uit deze opening')}</a>
-        </div>
+        </div>}
       </section>
     </div>
   )

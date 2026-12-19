@@ -1,0 +1,252 @@
+import { resultOf, sides, speedName, type Game } from './chesscom'
+import { goodReason, type IdeaKind } from './coach'
+import { ENDGAMES } from './endgames'
+import { t, tr, type Text } from './i18n'
+import { tally } from './insights'
+import { LESSONS, lessonsOf, type LessonStates } from './lessons'
+import { itemsOf, OPENINGS, playedIn, type Opening } from './openings'
+import { mistakePuzzles, themeName, TRAINABLE, type Puzzle } from './puzzles'
+import { mainTimeClass, nextOpening } from './stats'
+import type { MistakeProgress, Progress, PuzzleStats, Settings, Summary } from './store'
+
+/**
+ * De dagelijkse training: vier onderdelen, gekozen met vaste regels uit je eigen gegevens.
+ * Elk onderdeel onthoudt in `why` de cijfers waarop de keuze berust. `why: null` betekent: te weinig gegevens, dus een algemene oefening.
+ */
+
+export const OWN_MISTAKES = 3
+export const THEME_PUZZLES = 5
+/** Een cijfer telt pas mee vanaf zoveel partijen (openingen) of verloren partijen (tijd). */
+export const MIN_GAMES = 10
+/** Vanaf dit deel van je verliespartijen op tijd krijg je een tijdles. */
+export const TIME_SHARE = 0.3
+/** Een thema is te vergelijken vanaf 5 puzzels, en pas als dat voor 3 thema's geldt. */
+export const MIN_THEME_PUZZLES = 5
+export const MIN_THEMES = 3
+/** Hoe vaak je een idee gemist moet hebben, en in hoeveel van je nieuwste gereviewde partijen we zoeken. */
+export const MIN_MISSED = 3
+export const MOTIF_GAMES = 40
+const WEEK = 7 * 86_400_000
+
+/** Per thema je laatste 20 uitslagen, oudste eerst: 1 is opgelost, 0 niet. */
+export type ThemeStats = Record<string, string>
+export const addResult = (old: ThemeStats, themes: string[], solved: boolean): ThemeStats =>
+  ({ ...old, ...Object.fromEntries(themes.filter((x) => TRAINABLE.includes(x)).map((x) => [x, ((old[x] ?? '') + (solved ? '1' : '0')).slice(-20)])) })
+
+export interface MistakesPart { kind: 'mistakes'; puzzles: Puzzle[]; results: boolean[]; why: { own: number; open: number; games: number } | null }
+export interface ThemePart { kind: 'theme'; theme: string; puzzles: Puzzle[]; results: boolean[]; why: { from: 'puzzles'; solved: number; played: number } | { from: 'mistakes'; missed: number; games: number } | null }
+export interface OpeningPart { kind: 'opening'; opening: string; item: string; doneAt?: number; why: { score: number; games: number } | null }
+export interface LessonPart { kind: 'lesson'; type: 'lesson' | 'play'; id: string; doneAt?: number; why: { tempo: string; onTime: number; losses: number; because: 'often' | 'rare' | 'recent' } | null }
+export type Part = MistakesPart | ThemePart | OpeningPart | LessonPart
+export type PartKind = Part['kind']
+
+export interface Session {
+  v: 1
+  /** De dag waarvoor de training is gemaakt, als 2026-12-19. */
+  day: string
+  createdAt: number
+  /** Het thema van de vorige training: dat slaan we deze keer over. */
+  avoid?: string
+  parts: [MistakesPart, ThemePart, OpeningPart, LessonPart]
+}
+/** Dagen waarop je een training afmaakte, met het tijdstip. */
+export type Days = Record<string, number>
+
+export interface Known {
+  games: Game[]; username: string; side: Settings['side']; summaries: Record<string, Summary>
+  mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates; themes: ThemeStats
+}
+
+// ---------- Keuzeregels ----------
+
+const reviewedGames = (k: Known) => k.games.filter((g) => k.summaries[g.id])
+
+/** Je eigen fouten: eerst wat je nog niet oploste, nieuwste partij voorop. */
+export function chooseMistakes(k: Known): Pick<MistakesPart, 'puzzles' | 'why'> {
+  const all = mistakePuzzles(k.games, k.summaries, k.mistakes, k.username)
+  const puzzles = all.slice(0, OWN_MISTAKES)
+  return { puzzles, why: puzzles.length ? { own: puzzles.length, open: all.filter((p) => !k.mistakes[p.id]?.solvedAt).length, games: reviewedGames(k).length } : null }
+}
+
+const THEME_OF: Partial<Record<IdeaKind | 'mate', string>> = {
+  mate: 'mateIn1', fork: 'fork', checkFork: 'fork', win: 'hangingPiece', discovered: 'discoveredAttack', discoveredCheck: 'discoveredAttack',
+  doubleCheck: 'doubleCheck', sacrifice: 'sacrifice', promotion: 'promotion',
+}
+/** Welk puzzelthema past bij de zet die je in je partij miste? */
+export function missedTheme(p: Puzzle): string | undefined {
+  const { kind } = goodReason(p.fen, p.solution)
+  return kind && THEME_OF[kind]
+}
+
+/** Je zwakste thema uit puzzels; zolang dat niet te vergelijken is het idee dat je in je partijen het vaakst miste. */
+export function chooseTheme(k: Known, avoid?: string): Pick<ThemePart, 'theme' | 'why'> {
+  const known = Object.entries(k.themes).filter(([x, r]) => TRAINABLE.includes(x) && r.length >= MIN_THEME_PUZZLES)
+    .map(([theme, r]) => ({ theme, played: r.length, solved: [...r].filter((c) => c === '1').length }))
+  if (known.length >= MIN_THEMES) {
+    const { theme, solved, played } = known.filter((x) => x.theme !== avoid)
+      .sort((a, b) => a.solved / a.played - b.solved / b.played || b.played - a.played || a.theme.localeCompare(b.theme))[0]
+    return { theme, why: { from: 'puzzles', solved, played } }
+  }
+  const games = reviewedGames(k).slice(0, MOTIF_GAMES)
+  const missed = new Map<string, number>()
+  for (const p of mistakePuzzles(games, k.summaries, {}, k.username)) {
+    const theme = missedTheme(p)
+    if (theme) missed.set(theme, (missed.get(theme) ?? 0) + 1)
+  }
+  const often = [...missed].filter(([, n]) => n >= MIN_MISSED).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  // Is er maar één idee dat je vaak mist, dan komt dat gewoon terug.
+  const top = often.find(([theme]) => theme !== avoid) ?? often[0]
+  return top ? { theme: top[0], why: { from: 'mistakes', missed: top[1], games: games.length } } : { theme: 'mix', why: null }
+}
+
+/** De variant of valkuil die je het minst vaak foutloos deed; bij gelijke stand de eerste. */
+const leastDone = (o: Opening, progress: Progress) => itemsOf(o).reduce((a, b) => ((progress[b.key] ?? 0) < (progress[a.key] ?? 0) ? b : a)).key
+
+/** De opening met je laagste score, waar je nog iets van te leren hebt. */
+export function chooseOpening(k: Known): Pick<OpeningPart, 'opening' | 'item' | 'why'> {
+  const mine = OPENINGS.filter((o) => k.side === 'both' || o.side === k.side)
+  const played = mine.map((o) => ({ o, n: tally(k.games.filter((g) => playedIn(o, g, k.username)), k.username) })).filter((x) => x.n.games >= MIN_GAMES)
+  const open = played.filter((x) => itemsOf(x.o).some((i) => !k.openings[i.key]))
+  const worst = (open.length ? open : played).sort((a, b) => a.n.score - b.n.score || b.n.games - a.n.games)[0]
+  if (worst) return { opening: worst.o.id, item: leastDone(worst.o, k.openings), why: { score: worst.n.score, games: worst.n.games } }
+  const o = OPENINGS.find((x) => x.id === nextOpening(k.openings, k.side)) ?? mine[0]
+  return { opening: o.id, item: leastDone(o, k.openings), why: null }
+}
+
+/** Verlies je in je meest gespeelde tempo vaak op tijd, dan een tijdles; anders een eindspel. */
+export function chooseLesson(k: Known, now: number): Pick<LessonPart, 'type' | 'id' | 'why'> {
+  const next = lessonsOf('endings').find((l) => !k.lessons[l.id]?.doneAt)
+  const ending: { type: 'lesson' | 'play'; id: string } = next ? { type: 'lesson', id: next.id }
+    : { type: 'play', id: ENDGAMES.reduce((a, b) => ((k.endgames[b.id] ?? 0) < (k.endgames[a.id] ?? 0) ? b : a)).id }
+
+  const tempo = mainTimeClass(k.games, now)
+  const about = lessonsOf('tempo').filter((l) => l.tempo === tempo)
+  const lost = k.games.filter((g) => g.timeClass === tempo && resultOf(sides(g, k.username).me) === 'loss')
+  if (!tempo || !about.length || lost.length < MIN_GAMES) return { ...ending, why: null }
+  const onTime = lost.filter((g) => sides(g, k.username).me.result === 'timeout').length
+  const why = { tempo, onTime, losses: lost.length }
+  if (onTime / lost.length < TIME_SHARE) return { ...ending, why: { ...why, because: 'rare' } }
+  // Een tijdles komt na een week pas weer terug; nieuwe lessen gaan voor.
+  const doneAt = (id: string) => k.lessons[id]?.doneAt ?? 0
+  const lesson = about.filter((l) => doneAt(l.id) < now - WEEK).sort((a, b) => doneAt(a.id) - doneAt(b.id))[0]
+  return lesson ? { type: 'lesson', id: lesson.id, why: { ...why, because: 'often' } } : { ...ending, why: { ...why, because: 'recent' } }
+}
+
+/** Stelt de training samen. `take` haalt één puzzel op jouw niveau; gekozen puzzels komen niet dubbel voor. */
+export async function createSession(k: Known, stats: PuzzleStats, take: (theme: string, stats: PuzzleStats) => Promise<Puzzle>, now: Date, old?: Session): Promise<Session> {
+  const avoid = old && started(old) ? old.parts[1].theme : old?.avoid
+  const mistakes = chooseMistakes(k), theme = chooseTheme(k, avoid)
+  let seen = stats.seen
+  const fill = async (name: string, list: Puzzle[], size: number) => {
+    const out = [...list]
+    while (out.length < size) { const p = await take(name, { ...stats, seen }); seen = [...seen, p.id]; out.push(p) }
+    return out
+  }
+  return {
+    v: 1, day: dayOf(now), createdAt: now.getTime(), avoid,
+    parts: [
+      { kind: 'mistakes', why: mistakes.why, puzzles: await fill('mix', mistakes.puzzles, OWN_MISTAKES), results: [] },
+      { kind: 'theme', ...theme, puzzles: await fill(theme.theme, [], THEME_PUZZLES), results: [] },
+      { kind: 'opening', ...chooseOpening(k) },
+      { kind: 'lesson', ...chooseLesson(k, now.getTime()) },
+    ],
+  }
+}
+
+// ---------- Voortgang en reeks ----------
+
+export const partDone = (p: Part) => ('results' in p ? p.results.length >= p.puzzles.length : !!p.doneAt)
+export const started = (s: Session) => s.parts.some((p) => ('results' in p ? p.results.length > 0 : !!p.doneAt))
+export const complete = (s: Session) => s.parts.every(partDone)
+
+/** Bestaat alles wat in deze training staat nog? Een oude back-up kan naar iets verwijzen dat er niet meer is. */
+export const usable = (s: Session) => s.v === 1 && s.parts?.length === 4 && OPENINGS.some((o) => o.id === s.parts[2].opening && itemsOf(o).some((i) => i.key === s.parts[2].item))
+  && (s.parts[3].type === 'play' ? ENDGAMES : LESSONS).some((x) => x.id === s.parts[3].id)
+
+/** Een nieuwe dag geeft een nieuwe training, behalve als je de vorige nog niet af hebt of vandaag al klaar bent. */
+export function needsNew(s: Session | undefined, days: Days, today: string): boolean {
+  if (!s || !usable(s)) return true
+  if (s.day === today || days[today]) return false
+  return complete(s) || !started(s)
+}
+
+export const addPuzzle = (kind: 'mistakes' | 'theme', solved: boolean) => (s: Session): Session =>
+  ({ ...s, parts: s.parts.map((p) => (p.kind === kind && !partDone(p) ? { ...p, results: [...p.results, solved] } : p)) as Session['parts'] })
+export const finishPart = (kind: 'opening' | 'lesson', at: number) => (s: Session): Session =>
+  ({ ...s, parts: s.parts.map((p) => (p.kind === kind && !partDone(p) ? { ...p, doneAt: at } : p)) as Session['parts'] })
+
+/** Het eerstvolgende open onderdeel na dit onderdeel (geteld vanaf 0), of -1 als alles klaar is. */
+export function nextPart(s: Session, after = -1): number {
+  const order = s.parts.map((_, i) => (after + 1 + i) % s.parts.length)
+  return order.find((i) => i !== after && !partDone(s.parts[i])) ?? -1
+}
+
+export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+function dayBefore(day: string) {
+  const [y, m, d] = day.split('-').map(Number)
+  return dayOf(new Date(y, m - 1, d - 1))
+}
+
+/** Hoeveel dagen op rij. Vandaag nog niet geoefend breekt de reeks niet: daar heb je de hele dag voor. */
+export function streak(days: Days, today: string): { now: number; best: number } {
+  const run = (day: string) => { let n = 0; for (let d = day; days[d]; d = dayBefore(d)) n++; return n }
+  return { now: run(days[today] ? today : dayBefore(today)), best: Math.max(0, ...Object.keys(days).map(run)) }
+}
+
+// ---------- Uitleg ----------
+
+export const PART_NAME: Record<PartKind, Text> = {
+  mistakes: ['Your own mistakes', 'Je eigen fouten'], theme: ['Puzzles', 'Puzzels'], opening: ['Opening', 'Opening'], lesson: ['Lesson', 'Les'],
+}
+export const partName = (p: Part): string => (p.kind === 'lesson' && p.type === 'play' ? t('Endgame', 'Eindspel') : p.kind === 'mistakes' && !p.why ? t('Warming up', 'Opwarmen') : tr(PART_NAME[p.kind]))
+
+const openingOf = (p: OpeningPart) => OPENINGS.find((o) => o.id === p.opening)!
+/** Wat je in dit onderdeel gaat doen. */
+export function partText(p: Part): string {
+  switch (p.kind) {
+    case 'mistakes': {
+      if (!p.why) return t('You have no mistakes from reviews yet, so these are general puzzles.', 'Je hebt nog geen fouten uit reviews, dus dit zijn algemene puzzels.')
+      const { own, open, games } = p.why, extra = p.puzzles.length - own
+      const from = t(`from ${games} reviewed ${games === 1 ? 'game' : 'games'}.`, `uit ${games} gereviewde ${games === 1 ? 'partij' : 'partijen'}.`)
+      return (open > own ? t(`${own} of your ${open} unsolved mistakes, ${from}`, `${own} van je ${open} onopgeloste fouten, ${from}`) : t(`${own} of your own mistakes, ${from}`, `${own} van je eigen fouten, ${from}`))
+        + (extra ? t(` Plus ${extra} general.`, ` Plus ${extra} algemeen.`) : '')
+    }
+    case 'theme': return p.why ? t(`${p.puzzles.length} puzzles at your level: ${tr(themeName(p.theme))}.`, `${p.puzzles.length} puzzels op jouw niveau: ${tr(themeName(p.theme))}.`)
+      : t(`${p.puzzles.length} mixed puzzles at your level.`, `${p.puzzles.length} puzzels door elkaar, op jouw niveau.`)
+    case 'opening': { const o = openingOf(p), { line, trap } = itemsOf(o).find((i) => i.key === p.item)!; return `${tr(o.name)}. ${trap ? t('Trap', 'Valkuil') : t('Line', 'Variant')}: ${tr(line.name)}.` }
+    case 'lesson': return p.type === 'lesson' ? `${tr(LESSONS.find((l) => l.id === p.id)!.name)}.` : t(`${tr(ENDGAMES.find((e) => e.id === p.id)!.name)}, against the computer.`, `${tr(ENDGAMES.find((e) => e.id === p.id)!.name)}, tegen de computer.`)
+  }
+}
+
+/** Waarom dit onderdeel, met het cijfer erbij. Null als er te weinig gegevens waren. */
+export function reason(p: Part): string | null {
+  if (!p.why) return null
+  switch (p.kind) {
+    case 'mistakes': return null
+    case 'theme': {
+      const name = tr(themeName(p.theme)), w = p.why
+      return w.from === 'puzzles' ? t(`On the theme “${name}” you solved ${w.solved} of your last ${w.played} puzzles, so you get five more.`, `Bij het thema “${name}” loste je ${w.solved} van je laatste ${w.played} puzzels op, dus je krijgt er vijf bij.`)
+        : t(`In your last ${w.games} reviewed games you missed the idea “${name}” ${w.missed} times, so you get five puzzles on it.`, `In je laatste ${w.games} gereviewde partijen miste je ${w.missed} keer het idee “${name}”, dus daarover krijg je vijf puzzels.`)
+    }
+    case 'opening': {
+      const name = tr(openingOf(p).name), { score, games } = p.why
+      return t(`“${name}” scores ${score}% over ${games} games, so we practise a line from it.`, `“${name}” levert je ${score}% op uit ${games} partijen, dus daar oefenen we iets uit.`)
+    }
+    case 'lesson': {
+      const { tempo, onTime, losses, because } = p.why, percent = Math.round((onTime / losses) * 100), en = speedName(tempo).toLowerCase()
+      if (because === 'often') return t(`${percent}% of your lost ${en} games were lost on time (${onTime} of ${losses}), so today there is a lesson about time.`, `${percent}% van je verloren ${tempo}partijen verloor je op tijd (${onTime} van ${losses}), dus vandaag een les over tijd.`)
+      if (because === 'rare') return t(`Only ${onTime} of your ${losses} lost ${en} games were lost on time, so you get an endgame instead of a lesson about time.`, `Van je ${losses} verloren ${tempo}partijen verloor je er maar ${onTime} op tijd, dus je krijgt een eindspel in plaats van een tijdles.`)
+      return t(`You did the ${en} lessons about time this week, so today it is an endgame.`, `De tijdlessen voor ${tempo} deed je deze week al, dus vandaag een eindspel.`)
+    }
+  }
+}
+
+/** Wat Tyrone bovenaan zegt: twee of drie zinnen. */
+export function explain(s: Session): string {
+  const chosen = s.parts.slice(1)
+  const known = chosen.flatMap((p) => reason(p) ?? [])
+  if (!known.length) return t('I don’t have enough games and reviews yet to see what you need most. So today you get general exercises. Review a few games and I can choose more precisely.',
+    'Ik heb nog te weinig partijen en reviews om te zien wat jij het hardst nodig hebt. Daarom krijg je vandaag algemene oefeningen. Review een paar partijen, dan kan ik gerichter kiezen.')
+  const general = chosen.filter((p) => !p.why).map((p) => ({ theme: t('the puzzles', 'de puzzels'), opening: t('the opening', 'de opening'), lesson: t('the lesson', 'de les'), mistakes: '' })[p.kind])
+  return [...known, ...(general.length ? [t(`For ${general.join(' and ')} I don’t have enough data yet, so that is a general exercise.`, `Voor ${general.join(' en ')} heb ik nog te weinig gegevens, dus dat is een algemene oefening.`)] : [])].join(' ')
+}

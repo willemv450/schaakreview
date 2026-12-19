@@ -6,12 +6,11 @@ import { TrainingTabs } from '../components/TrainingTabs'
 import { ENDGAMES, LEVEL } from '../lib/endgames'
 import { t, tr, type Text } from '../lib/i18n'
 import { CATEGORIES, LESSONS, lessonsOf, nextLesson, type Category, type LessonStates } from '../lib/lessons'
-import { SETS, THEMES } from '../lib/puzzles'
+import { themeName } from '../lib/puzzles'
 import { lessonProgress } from '../lib/stats'
 import { getLessons, getTrainingProgress, type Progress, type Settings } from '../lib/store'
 
 const ICON: Record<Category, IconName> = { strategy: 'strategy', tactics: 'tactics', endings: 'endgame', masters: 'masters', tempo: 'tempo' }
-const themeName = (theme: string): Text => [...THEMES, ...SETS.middenspel, ...SETS.eindspel].find(([id]) => id === theme)?.[1] ?? ['Puzzles', 'Puzzels']
 
 interface Saved { at: string; lessons: LessonStates; openings: Progress; endgames: Progress }
 interface Row { href: string; icon: IconName; name: Text; idea: Text; done: number; total: number; unit: string }

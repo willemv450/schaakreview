@@ -1,7 +1,7 @@
 import { t, tr, type Text } from '../lib/i18n'
 
 const TABS: [id: string, href: string, name: Text][] = [
-  ['lessen', '#/lessen', ['Lessons', 'Lessen']], ['middenspel', '#/training/middenspel', ['Middlegame', 'Middenspel']], ['eindspel', '#/training/eindspel', ['Endgame', 'Eindspel']],
+  ['vandaag', '#/training/vandaag', ['Today', 'Vandaag']], ['lessen', '#/lessen', ['Lessons', 'Lessen']], ['middenspel', '#/training/middenspel', ['Middlegame', 'Middenspel']], ['eindspel', '#/training/eindspel', ['Endgame', 'Eindspel']],
 ]
 
 /** Op de telefoon staan de onderdelen van Training bovenaan de pagina; op de laptop in het menu. */

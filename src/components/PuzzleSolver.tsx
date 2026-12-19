@@ -16,7 +16,7 @@ import { Badge, labelName } from './labels'
 import { Coach, type Tone } from './Tyrone'
 
 type Phase = 'solve' | 'checking' | 'wrong' | 'reply' | 'done'
-interface Props { puzzle: Puzzle; onResult: (solved: boolean) => void; onNext: () => void; children?: ReactNode }
+interface Props { puzzle: Puzzle; onResult: (solved: boolean) => void; onNext: () => void; /** Tekst op de knop na afloop, als er geen volgende puzzel komt. */ nextLabel?: string; children?: ReactNode }
 interface Spot { fen: string; last?: string }
 /** Uitleg bij een goede zet. `at` is de stelling waar de pijlen bij horen. */
 interface Good { idea: string | null; text: string; note?: string; marks: Shape[]; at: number; moment: Moment }
@@ -34,7 +34,7 @@ const ARROW = { first: '⏮', previous: '◀', next: '▶', last: '⏭' }
  * Een puzzel telt als opgelost als alle zetten zonder fout of getoonde oplossing zijn gevonden.
  * Een hint telt niet mee, ook niet de laatste stap. Uitleg komt na het oordeel en blokkeert de bediening niet.
  */
-export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
+export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: Props) {
   const side = useMemo(() => new Chess(puzzle.fen).turn(), [puzzle])
   const offset = puzzle.before ? 1 : 0
   const [history, setHistory] = useState<Spot[]>(() => [...(puzzle.before ? [{ fen: puzzle.before }] : []), { fen: puzzle.fen, last: puzzle.lastMove }])
@@ -268,7 +268,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, children }: Props) {
           {puzzle.mistake && <p className="verdict-line"><Badge label={puzzle.mistake.label} /> {t('Here you played', 'Hier speelde je')} {prettySan(sanOf(puzzle.fen, puzzle.mistake.played))} ({labelName(puzzle.mistake.label).toLowerCase()}).</p>}
           <Coach mood={say.mood} title={say.title} tag={say.tag} note={say.note} joke={say.joke} tone={say.tone}>{say.text && <p>{say.text}</p>}</Coach>
           <div className="actions">
-            {phase === 'done' ? <button className="primary" autoFocus onClick={onNext}>{t('Next puzzle', 'Volgende puzzel')}</button>
+            {phase === 'done' ? <button className="primary" autoFocus onClick={onNext}>{nextLabel ?? t('Next puzzle', 'Volgende puzzel')}</button>
               : phase === 'wrong' ? <>
                 <button className="primary" autoFocus onClick={retry}>{t('Try again', 'Probeer opnieuw')}</button>
                 <button onClick={reveal}>{t('Show solution', 'Toon oplossing')}</button>
