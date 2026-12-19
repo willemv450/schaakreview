@@ -11,8 +11,15 @@ export type HintStep = 0 | 1 | 2 | 3
 
 export const nextHint = (step: HintStep): HintStep => Math.min(3, step + 1) as HintStep
 
-/** Wat de knop zegt: wat de volgende klik laat zien. */
-export function hintButton(step: HintStep): string {
+/** De volgende hint in een puzzel. Stap 1 en 2 hebben geen gevolgen; stap 3 verklapt de zet, dus dan telt de puzzel als niet opgelost. */
+export function takeHint(step: HintStep, clean: boolean): { hint: HintStep; clean: boolean } {
+  const hint = nextHint(step)
+  return { hint, clean: clean && hint !== 3 }
+}
+
+/** Wat de knop zegt: wat de volgende klik laat zien. Met `counts` staat er vooraf bij dat de puzzel daarna als mislukt telt. */
+export function hintButton(step: HintStep, counts = false): string {
+  if (counts && step === 2) return t('Show move (counts as failed)', 'Toon zet (telt als mislukt)')
   if (step === 0) return t('Hint', 'Hint')
   if (step === 1) return t('Show piece', 'Toon stuk')
   return t('Show move', 'Toon zet')

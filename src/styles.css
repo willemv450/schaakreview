@@ -242,7 +242,7 @@ cg-board square.check { background: radial-gradient(#ee3d30 0, rgb(238 61 48 / .
 .bubble .idea { font-size: .78rem; font-weight: 700; padding: .1rem .55rem; border-radius: 999px; background: var(--raised); color: var(--accent); }
 .bubble .note { font-size: .85rem; color: var(--muted); }
 .bubble .joke { font-size: .9rem; color: var(--accent); font-style: italic; }
-.hint-button small { color: var(--muted); font-weight: 400; }
+.hint-button small { margin-left: .4rem; color: var(--muted); font-weight: 400; }
 .solution li button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: .1rem; width: 100%; min-height: 44px; padding: .35rem .6rem; border-radius: 8px; }
 .solution li button:hover:not(:disabled) { background: var(--raised); }
 .solution li button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

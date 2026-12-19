@@ -6,7 +6,7 @@ import { compareMistake, engineNote, evalText, goodReason, solutionSteps, wrongR
 import { browseTo, canMove, keyTarget } from '../lib/browse'
 import { evaluateMany } from '../lib/engine'
 import { prettySan } from '../lib/explain'
-import { hintButton, hintMarks, hintWords, ideaName, nextHint, puzzleIdea, type HintStep } from '../lib/hints'
+import { hintButton, hintMarks, hintWords, ideaName, puzzleIdea, takeHint, type HintStep } from '../lib/hints'
 import { t, tr } from '../lib/i18n'
 import { applyUci, sanOf } from '../lib/review'
 import { play as playSound, playMove } from '../lib/sound'
@@ -32,7 +32,7 @@ const ARROW = { first: '⏮', previous: '◀', next: '▶', last: '⏭' }
 
 /**
  * Een puzzel telt als opgelost als alle zetten zonder fout of getoonde oplossing zijn gevonden.
- * Een hint telt niet mee, ook niet de laatste stap. Uitleg komt na het oordeel en blokkeert de bediening niet.
+ * De eerste twee hints hebben geen gevolgen; de derde laat de zet zien en telt daarom als een getoonde oplossing. Uitleg komt na het oordeel en blokkeert de bediening niet.
  */
 export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: Props) {
   const side = useMemo(() => new Chess(puzzle.fen).turn(), [puzzle])
@@ -195,6 +195,13 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     }) }), () => setFinal({ kind: 'steps', steps: steps.map((s) => (s.mine && !s.text ? { ...s, text: failed() } : s)) }))
   }
 
+  function showHint() {
+    const next = takeHint(hint, clean)
+    setHint(next.hint)
+    setClean(next.clean)
+    if (!next.clean) report(false)
+  }
+
   function reveal() {
     attempt.current++
     report(false)
@@ -242,7 +249,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     if (!live) return { mood: 'thinking', title: t('You are looking at an earlier position.', 'Je bekijkt een eerdere stelling.'), text: t('Go forward to continue.', 'Ga vooruit om verder te spelen.'), marks: [] }
     if (phase === 'wrong' && wrong) return { mood: MOOD[wrong.moment], title: message, text: wrong.text, tone: 'bad', joke: wrong.text === loading() ? null : saying(wrong.moment, `${puzzle.id}:${tries}`), marks: wrong.marks }
     if (phase === 'checking') return { mood: 'thinking', title: puzzle.mistake ? t('Checking…', 'Even nakijken…') : t('Let’s see…', 'Eens kijken…'), marks: [] }
-    if (hint > 0) return { mood: 'thinking', title: t('Hint', 'Hint'), text: hintWords(current.fen, puzzle.solution.slice(step), puzzle.themes), joke: hint === 1 ? saying('hint', `${puzzle.id}:${step}`) : null, marks: hintMarks(hint, expected) }
+    if (hint > 0) return { mood: 'thinking', title: t('Hint', 'Hint'), text: hintWords(current.fen, puzzle.solution.slice(step), puzzle.themes), note: hint === 3 ? t('This puzzle counts as not solved.', 'Deze puzzel telt als niet opgelost.') : undefined, joke: hint === 1 ? saying('hint', `${puzzle.id}:${step}`) : null, marks: hintMarks(hint, expected) }
     if (good) return { mood: 'happy', title: message, tag: good.idea, text: good.text, note: good.note, tone: 'ok', joke: saying(good.moment, `${puzzle.id}:${good.at}`), marks: at === good.at ? good.marks : [] }
     return { mood: 'thinking', title: message || (puzzle.mistake ? t('What was better?', 'Wat was beter?') : t('Find the best move.', 'Zoek de beste zet.')), marks: [] }
   }
@@ -273,8 +280,8 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
                 <button className="primary" autoFocus onClick={retry}>{t('Try again', 'Probeer opnieuw')}</button>
                 <button onClick={reveal}>{t('Show solution', 'Toon oplossing')}</button>
               </> : <>
-                <button className="hint-button" onClick={() => setHint(nextHint(hint))} disabled={phase !== 'solve' || hint === 3 || !live}>
-                  {hintButton(hint)}{hint > 0 && <small> {hint}/3</small>}
+                <button className="hint-button" onClick={showHint} disabled={phase !== 'solve' || hint === 3 || !live}>
+                  {hintButton(hint, clean)}{hint > 0 && <small> {hint}/3</small>}
                 </button>
                 <button onClick={reveal} disabled={phase !== 'solve'}>{t('Show solution', 'Toon oplossing')}</button>
               </>}
