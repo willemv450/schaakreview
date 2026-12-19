@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { keyTarget } from '../lib/browse'
 import { evalText, type Shape } from '../lib/coach'
+import { ENDGAMES } from '../lib/endgames'
 import { evaluateMany } from '../lib/engine'
 import { prettySan } from '../lib/explain'
 import { hintButton, hintMarks, hintWords, nextHint, type HintStep } from '../lib/hints'
@@ -217,6 +218,10 @@ export function LessonPlayer({ lesson, startAt = 0, next, back }: { lesson: Less
               {asked && waiting && <button disabled={checking} onClick={reveal}>{t('Show the move', 'Toon de zet')}</button>}
             </>}
           </div>
+          {finished && lesson.practice && <div className="practice">
+            <b>{t('Practise this against the computer', 'Oefen dit tegen de computer')}</b>
+            <ul>{ENDGAMES.filter((e) => lesson.practice!.includes(e.id)).map((e) => <li key={e.id}><a href={`#/training/eindspel/${e.id}`}>{tr(e.name)}</a></li>)}</ul>
+          </div>}
         </div>
       </section>
     </div>

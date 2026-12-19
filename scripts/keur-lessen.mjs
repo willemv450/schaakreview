@@ -34,7 +34,7 @@ const todo = needed.filter((f) => !evals[f])
 const dir = fs.mkdtempSync(join(tmpdir(), 'keur-'))
 for (const x of ['js', 'wasm']) fs.copyFileSync(`public/engine/stockfish-18-lite-single.${x}`, join(dir, `stockfish-18-lite-single.${x}`))
 
-async function worker() {
+async function worker(todo, nodesOf) {
   const engine = spawn(process.execPath, [join(dir, 'stockfish-18-lite-single.js')])
   let onLine = () => {}, rest = ''
   engine.stdout.on('data', (d) => {
@@ -51,7 +51,7 @@ async function worker() {
     const chess = new Chess(fen), sign = chess.turn() === 'w' ? 1 : -1
     if (chess.isGameOver()) { evals[fen] = chess.isCheckmate() ? ['mate', 0] : ['cp', 0]; continue }
     let score
-    await ask(['ucinewgame', `position fen ${fen}`, `go nodes ${nodes.get(fen)}`], (l) => {
+    await ask(['ucinewgame', `position fen ${fen}`, `go nodes ${nodesOf(fen)}`], (l) => {
       const m = l.match(/ score (cp|mate) (-?\d+) (?!lowerbound|upperbound)/)
       if (m) score = [m[1], m[2] * sign || 0]
       const best = l.match(/^bestmove (\S+)/)
@@ -62,8 +62,8 @@ async function worker() {
   await new Promise((done) => { engine.on('exit', done); engine.stdin.write('quit\n') })
 }
 console.log(`${todo.length} van ${needed.length} stellingen beoordelen…`)
-await Promise.all(Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 3)) }, worker))
-fs.rmSync(dir, { recursive: true, force: true })
+const judge = (fens, nodesOf) => Promise.all(Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 3)) }, () => worker(fens, nodesOf)))
+await judge(todo, (fen) => nodes.get(fen))
 
 function read(fen) { const [kind, value, best] = evals[fen]; return { score: { kind, value, winner: kind === 'mate' && !value ? (fen.split(' ')[1] === 'w' ? 'b' : 'w') : undefined }, best } }
 // Een stelling is nooit slechter dan na haar beste zet. Zag de engine een zet pas toen hij gespeeld was, dan telt dat oordeel.
@@ -71,6 +71,15 @@ function lift(fen, after, turn) {
   if (winFor(read(after).score, turn) <= winFor(read(fen).score, turn) + 3) return
   evals[fen] = [...evals[after].slice(0, 2), new Chess(fen).moves({ verbose: true }).find((m) => m.after === after).lan]
 }
+for (const f of lessons.flatMap(({ steps, quiz }) => [...steps, ...quiz])) for (const g of f.goals) lift(f.fen, g, f.turn)
+// Twijfelgevallen in de lessen krijgen vijf keer zo veel rekentijd, zowel vóór als na de zet. Dat oordeel telt.
+const doubtful = [...new Set(lessons.flatMap(({ l, steps, quiz }) => [...steps, ...quiz].flatMap((f, i) => {
+  const s = [...l.steps, ...l.quiz][i], { score } = read(f.fen)
+  return (s.claim && !claimHolds(s.claim, score)) || f.goals.some((g) => lossOf(score, read(g).score, f.turn) > 3) ? [f.fen, ...f.goals] : []
+})))]
+if (doubtful.length) console.log(`${doubtful.length} twijfelgevallen dieper bekijken…`)
+await judge(doubtful, () => 5_000_000)
+fs.rmSync(dir, { recursive: true, force: true })
 for (const f of lessons.flatMap(({ steps, quiz }) => [...steps, ...quiz])) for (const g of f.goals) lift(f.fen, g, f.turn)
 for (const x of items) for (const m of [...x.moves].reverse()) lift(m.before, m.after, m.before.split(' ')[1])
 for (const [file, fens] of [[LESSON_FILE, inLessons], [OPENING_FILE, inOpenings]]) fs.writeFileSync(file, '{\n' + fens.map((f) => `${JSON.stringify(f)}: ${JSON.stringify(evals[f])}`).join(',\n') + '\n}\n')

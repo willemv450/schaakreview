@@ -4,20 +4,24 @@ import { evalText, type Shape } from '../coach'
 import { prettySan } from '../explain'
 import { t, tr, type Text } from '../i18n'
 import EVALS from './evals.json'
+import { ENDINGS } from './endings'
 import { MASTERS } from './masters'
 import { STRATEGY } from './strategy'
 import { TACTICS } from './tactics'
+import { TEMPO } from './tempo'
 import type { Category, Claim, Lesson, LessonStates, Position } from './types'
 
 export * from './types'
 
-export const LESSONS: Lesson[] = [...STRATEGY, ...TACTICS, ...MASTERS]
+export const LESSONS: Lesson[] = [...STRATEGY, ...TACTICS, ...ENDINGS, ...MASTERS, ...TEMPO]
 export const lessonsOf = (c: Category) => LESSONS.filter((l) => l.category === c)
 
 export const CATEGORIES: [Category, Text, Text][] = [
   ['strategy', ['Strategy', 'Strategie'], ['What to do when there is nothing to take.', 'Wat je doet als er niets te slaan valt.']],
   ['tactics', ['Tactics', 'Tactiek'], ['Six patterns that win material or the game.', 'Zes patronen die materiaal of de partij winnen.']],
-  ['masters', ['Master games', 'Meesterpartijen'], ['Play through a famous game, move by move.', 'Speel een beroemde partij zet voor zet na.']],
+  ['endings', ['Endgames', 'Eindspelen'], ['Six positions you should know, and ten to play out against the computer.', 'Zes stellingen die je moet kennen, en tien om uit te spelen tegen de computer.']],
+  ['masters', ['Master games', 'Meesterpartijen'], ['Eight famous games, played through move by move.', 'Acht beroemde partijen, zet voor zet nagespeeld.']],
+  ['tempo', ['Time controls', 'Speeltempo'], ['What changes in bullet, blitz and rapid.', 'Wat er verandert in bullet, blitz en rapid.']],
 ]
 
 /** Een stelling uit een les, uitgerekend: `before` is waar de animatie begint. */

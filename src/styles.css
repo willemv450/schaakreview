@@ -382,3 +382,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cg-wrap coords.files coord { padding-right: 4px; }
 .cg-wrap coords coord:nth-child(odd), .cg-wrap coords.black coord:nth-child(even) { color: var(--light); }
 .cg-wrap coords coord:nth-child(even), .cg-wrap coords.black coord:nth-child(odd) { color: var(--dark); }
+
+/* Na een les: verder oefenen tegen de computer */
+.practice { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line); }
+.practice ul { list-style: none; margin: .4rem 0 0; padding: 0; }
+.practice a { display: block; padding: .55rem 0; }
+.cards + .block { margin-top: 2rem; }

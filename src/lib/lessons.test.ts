@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Score } from './analysis'
+import { ENDGAMES } from './endgames'
 import { setLang, type Text } from './i18n'
 import { CATEGORIES, claimHolds, evalNote, evalOf, frames, goodEnough, LESSONS, lessonsOf, lessonText, lossOf, marksOf, nextLesson, type Frame } from './lessons'
 import { SETS, THEMES } from './puzzles'
@@ -29,7 +30,7 @@ function playable(f: Frame, sans: string[]): string[] {
 
 describe('lessen', () => {
   it('hebben de afgesproken aantallen', () => {
-    expect(CATEGORIES.map(([id]) => [id, lessonsOf(id).length])).toEqual([['strategy', 12], ['tactics', 6], ['masters', 1]])
+    expect(CATEGORIES.map(([id]) => [id, lessonsOf(id).length])).toEqual([['strategy', 12], ['tactics', 6], ['endings', 6], ['masters', 8], ['tempo', 9]])
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length)
   })
   it.each(LESSONS.map((l) => [l.id, l] as const))('%s heeft stappen, vragen onderweg en drie quizvragen', (_id, l) => {
@@ -46,6 +47,13 @@ describe('lessen', () => {
   it('laten het goede antwoord niet steeds op dezelfde plek staan', () => {
     const at = LESSONS.flatMap((l) => l.quiz.flatMap((q) => (q.options ? [q.right!] : [])))
     for (const i of [0, 1, 2]) expect(at.filter((x) => x === i).length).toBeGreaterThan(at.length / 5)
+  })
+  it('verwijzen naar bestaande eindspelen, en samen naar alle tien', () => {
+    const used = LESSONS.flatMap((l) => l.practice ?? [])
+    expect([...new Set(used)].sort()).toEqual(ENDGAMES.map((e) => e.id).sort())
+  })
+  it('hebben per speeltempo drie lessen', () => {
+    expect(lessonsOf('tempo').map((l) => l.tempo)).toEqual(['bullet', 'bullet', 'bullet', 'blitz', 'blitz', 'blitz', 'rapid', 'rapid', 'rapid'])
   })
   it('maken een onmogelijke zet onmogelijk', () => {
     expect(() => frames([{ fen: 'start', moves: 'e4 e5 Ke3' }], 'w')).toThrow()

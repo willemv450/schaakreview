@@ -3,13 +3,14 @@ import { Icon, type IconName } from '../components/Icon'
 import { LessonPlayer } from '../components/LessonPlayer'
 import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { TrainingTabs } from '../components/TrainingTabs'
+import { ENDGAMES, LEVEL } from '../lib/endgames'
 import { t, tr, type Text } from '../lib/i18n'
 import { CATEGORIES, LESSONS, lessonsOf, nextLesson, type Category, type LessonStates } from '../lib/lessons'
 import { SETS, THEMES } from '../lib/puzzles'
 import { lessonProgress } from '../lib/stats'
 import { getLessons, getTrainingProgress, type Progress, type Settings } from '../lib/store'
 
-const ICON: Record<Category, IconName> = { strategy: 'strategy', tactics: 'tactics', masters: 'masters' }
+const ICON: Record<Category, IconName> = { strategy: 'strategy', tactics: 'tactics', endings: 'endgame', masters: 'masters', tempo: 'tempo' }
 const themeName = (theme: string): Text => [...THEMES, ...SETS.middenspel, ...SETS.eindspel].find(([id]) => id === theme)?.[1] ?? ['Puzzles', 'Puzzels']
 
 interface Saved { at: string; lessons: LessonStates; openings: Progress; endgames: Progress }
@@ -63,6 +64,18 @@ export function LessonsPage({ category, item, settings }: { category: string; it
           )
         })}
       </ol>
+      {category === 'endings' && <section className="block">
+        <h2>{t('Practise against the computer', 'Oefen tegen de computer')}</h2>
+        <p className="muted">{t('Play these positions out yourself. If you throw something away, you may take the move back.', 'Speel deze stellingen zelf uit. Geef je iets weg, dan mag je de zet overdoen.')}</p>
+        <ul className="cards">
+          {ENDGAMES.map((e) => (
+            <li key={e.id}><a href={`#/training/eindspel/${e.id}`}>
+              <b>{tr(e.name)}</b><span className="muted">{tr(LEVEL[e.level])}</span>
+              {saved.endgames[e.id] ? <span className="known"><Icon name="check" /> {t(`done ${saved.endgames[e.id]}×`, `${saved.endgames[e.id]}× gelukt`)}</span> : null}
+            </a></li>
+          ))}
+        </ul>
+      </section>}
     </div>
   )
 
@@ -74,7 +87,6 @@ export function LessonsPage({ category, item, settings }: { category: string; it
       href: `#/lessen/${id}`, icon: ICON[id], name, idea,
       done: lessonsOf(id).filter((l) => lessons[l.id]?.doneAt).length, total: lessonsOf(id).length, unit: t('lessons done', 'lessen klaar'),
     })),
-    { href: '#/training/eindspel', icon: 'endgame', name: ['Endgames', 'Eindspelen'], idea: ['Play them out against the computer.', 'Speel ze uit tegen de computer.'], ...p.endgames, unit: t('endgames completed', 'eindspelen gelukt') },
   ]
   return (
     <div className="page">

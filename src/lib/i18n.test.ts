@@ -29,7 +29,7 @@ const texts: [string, Text][] = [
   ...LESSONS.flatMap((l): [string, Text][] => [
     [`les ${l.id}`, l.name], [`les ${l.id}`, l.idea],
     ...l.steps.flatMap((s): [string, Text][] => [[`stap ${l.id}`, plain(s.text)], ...(s.ask ? [[`antwoord ${l.id}`, plain(s.ask.good)] as [string, Text]] : [])]),
-    ...l.quiz.flatMap((q): [string, Text][] => [[`vraag ${l.id}`, plain(q.text)], [`waarom ${l.id}`, plain(q.why)], ...(q.options ?? []).filter((o) => o[0][0] !== '[').map((o): [string, Text] => [`keuze ${l.id}`, o])]),
+    ...l.quiz.flatMap((q): [string, Text][] => [[`vraag ${l.id}`, plain(q.text)], [`waarom ${l.id}`, plain(q.why)], ...(q.options ?? []).filter((o) => o[0][0] !== '[').map((o): [string, Text] => [`keuze ${l.id}`, plain(o)])]),
   ]),
   ...Object.values(LEVEL).map((l): [string, Text] => ['level', l]),
   ...THEMES.map(([id, name]): [string, Text] => [`theme ${id}`, name]),

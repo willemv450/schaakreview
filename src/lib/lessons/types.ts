@@ -1,6 +1,6 @@
 import type { Text } from '../i18n'
 
-export type Category = 'strategy' | 'tactics' | 'masters'
+export type Category = 'strategy' | 'tactics' | 'endings' | 'masters' | 'tempo'
 
 /**
  * Wie er volgens de uitleg beter staat. `npm test` vergelijkt dit met Stockfish:
@@ -51,6 +51,10 @@ export interface Lesson {
   quiz: Question[]
   /** Puzzelthema van Lichess om mee verder te oefenen. */
   theme?: string
+  /** Eindspelen (id's uit endgames.ts) om hierna tegen de computer te oefenen. */
+  practice?: string[]
+  /** Voor welk speeltempo de les is. */
+  tempo?: 'bullet' | 'blitz' | 'rapid'
 }
 
 /** Voortgang van één les: `step` als je halverwege bent, `score` is je beste quizscore. */
