@@ -62,7 +62,7 @@ export function InsightsPage({ settings: { username } }: { settings: Settings })
         <Card title={t('Results by colour', 'Resultaten per kleur')}>
           {(['w', 'b'] as Color[]).map((c) => <TallyRow key={c} label={tr(COLOR[c])} tally={data.byColor[c]} overall={data.overall} />)}
         </Card>
-        <Card title={t('Results by opponent', 'Resultaten per tegenstander')} note={t('Compared with your own rating in that game; within 25 points counts as equal.', 'Vergeleken met je eigen rating in die partij; binnen 25 punten telt als gelijk.')}>
+        <Card title={t('Results by opponent', 'Resultaten per tegenstander')} note={t('Based on both ratings before the game; within 25 points counts as equal. Chess.com only gives the rating after it, so your opponent’s is an estimate. Your first game in each time control is left out.', 'Op basis van jullie ratings vóór de partij; binnen 25 punten telt als gelijk. Chess.com geeft alleen de rating erna, dus die van je tegenstander is een schatting. Je eerste partij per tempo telt niet mee.')}>
           {(['lower', 'equal', 'higher'] as Strength[]).map((s) => {
             const row = data.byStrength[s]
             return <TallyRow key={s} label={tr(STRENGTH[s])} sub={row.opponent != null ? t(`average opponent ${row.opponent}`, `gemiddelde tegenstander ${row.opponent}`) : undefined} tally={row} overall={data.overall} />

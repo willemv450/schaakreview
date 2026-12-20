@@ -33,10 +33,26 @@ export function verdict(part: Tally, overall: Tally): Verdict {
 }
 
 export type Strength = 'lower' | 'equal' | 'higher'
-export const strengthOf = (g: Game, username: string): Strength => {
-  const { me, them } = sides(g, username)
-  const d = them.rating - me.rating
-  return d < -EQUAL_BAND ? 'lower' : d > EQUAL_BAND ? 'higher' : 'equal'
+export interface Ratings { me: number; them: number }
+export const strengthOf = ({ me, them }: Ratings): Strength => (them - me < -EQUAL_BAND ? 'lower' : them - me > EQUAL_BAND ? 'higher' : 'equal')
+
+/** Meer dan dit verandert de rating van een tegenstander zelden in één partij. */
+const MAX_CHANGE = 20
+/**
+ * De ratings van vóór elke partij. Chess.com geeft die van erna, en dan lijkt wie je versloeg zwakker dan hij was.
+ * Die van jou is bekend uit je vorige partij in hetzelfde tempo. Die van je tegenstander is een schatting: ongeveer evenveel de andere kant op.
+ * De eerste partij per tempo ontbreekt, want daarvan is je rating ervoor niet bekend.
+ */
+export function ratingsBefore(games: Game[], username: string): Map<string, Ratings> {
+  const last = new Map<string, number>(), before = new Map<string, Ratings>()
+  // De lijst staat op nieuwste eerst. Omdraaien houdt partijen met dezelfde eindtijd in de goede volgorde.
+  for (const g of [...games].reverse().sort((a, b) => a.endTime - b.endTime)) {
+    const { me, them } = sides(g, username), mine = last.get(g.timeClass)
+    if (!g.rated) before.set(g.id, { me: me.rating, them: them.rating })
+    else if (mine !== undefined) before.set(g.id, { me: mine, them: them.rating + Math.max(-MAX_CHANGE, Math.min(MAX_CHANGE, me.rating - mine)) })
+    last.set(g.timeClass, me.rating)
+  }
+  return before
 }
 
 /** Eén opening met al zijn varianten samen, net als bij de lessen. */
@@ -83,10 +99,11 @@ export function insights(games: Game[], summaries: Record<string, Summary>, user
   const mine = (c: Color) => games.filter((g) => colorOf(g, username) === c)
   const byColor = { w: tally(mine('w'), username), b: tally(mine('b'), username) }
 
+  const before = ratingsBefore(games, username)
   const byStrength = {} as Insights['byStrength']
   for (const s of ['lower', 'equal', 'higher'] as Strength[]) {
-    const list = games.filter((g) => strengthOf(g, username) === s)
-    const opponent = list.length ? Math.round(list.reduce((n, g) => n + sides(g, username).them.rating, 0) / list.length) : null
+    const list = games.filter((g) => before.has(g.id) && strengthOf(before.get(g.id)!) === s)
+    const opponent = list.length ? Math.round(list.reduce((n, g) => n + before.get(g.id)!.them, 0) / list.length) : null
     byStrength[s] = { ...tally(list, username), opponent }
   }
 

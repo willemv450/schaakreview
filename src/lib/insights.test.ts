@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Label } from './analysis'
 import type { Game } from './chesscom'
-import { insights, patterns, periodStart, ratedTimeClasses, strengthOf, tally, trainingFor, verdict } from './insights'
+import { insights, patterns, periodStart, ratedTimeClasses, ratingsBefore, strengthOf, tally, trainingFor, verdict } from './insights'
 import type { Summary } from './store'
 
 let n = 0
@@ -28,10 +28,26 @@ describe('tellen', () => {
     expect(verdict(tally(many(10, { result: 'resigned' }), 'ik'), all)).toBe('weak')
   })
   it('deelt tegenstanders in met een marge van 25 punten', () => {
-    expect(strengthOf(game({ theirs: 474 }), 'ik')).toBe('lower')
-    expect(strengthOf(game({ theirs: 475 }), 'ik')).toBe('equal')
-    expect(strengthOf(game({ theirs: 525 }), 'ik')).toBe('equal')
-    expect(strengthOf(game({ theirs: 526 }), 'ik')).toBe('higher')
+    expect([474, 475, 525, 526].map((them) => strengthOf({ me: 500, them }))).toEqual(['lower', 'equal', 'equal', 'higher'])
+  })
+  it('rekent terug naar de ratings van vóór de partij, want chess.com geeft die van erna', () => {
+    // Nieuwste eerst, zoals de site ze bewaart. Je wint 8 punten, dus je tegenstander verloor er ongeveer 8.
+    const first = game({ days: 9, mine: 500 }), won = game({ days: 8, mine: 508, theirs: 480 }), lost = game({ days: 7, mine: 499, theirs: 530, result: 'resigned' })
+    const blitz = game({ days: 6, mine: 300, timeClass: 'blitz' }), casual = game({ days: 5, mine: 499, theirs: 530, rated: false, result: 'resigned' }), jump = game({ days: 4, mine: 620, theirs: 600 })
+    const before = ratingsBefore([jump, casual, blitz, lost, won, first], 'ik')
+    expect(before.get(won.id)).toEqual({ me: 500, them: 488 })
+    expect(before.get(lost.id)).toEqual({ me: 508, them: 521 })
+    // Zonder rating op het spel verandert er niets.
+    expect(before.get(casual.id)).toEqual({ me: 499, them: 530 })
+    // Een grote sprong, zoals bij een nieuw account, geldt niet ook voor je tegenstander.
+    expect(before.get(jump.id)).toEqual({ me: 499, them: 620 })
+    // Van de eerste partij per tempo is je rating ervoor niet bekend.
+    expect([before.has(first.id), before.has(blitz.id)]).toEqual([false, false])
+  })
+  it('zet een gelijke tegenstander niet bij lager of hoger omdat je won of verloor', () => {
+    const win = game({ days: 2, mine: 515, theirs: 485 }), start = game({ days: 3, mine: 500 }), loss = game({ days: 1, mine: 500, theirs: 530, result: 'resigned' })
+    const { byStrength } = insights([loss, win, start], {}, 'ik')
+    expect([byStrength.lower.games, byStrength.equal.games, byStrength.higher.games]).toEqual([0, 2, 0])
   })
 })
 
@@ -50,7 +66,8 @@ describe('inzichten', () => {
     expect(i.byColor.b).toMatchObject({ games: 14, loss: 14 })
     expect(i.byStrength.lower).toMatchObject({ games: 13, win: 12, loss: 1, opponent: Math.round((12 * 450 + 400) / 13) })
     expect(i.byStrength.higher).toMatchObject({ games: 10, opponent: 560 })
-    expect(i.byStrength.equal.games).toBe(4)
+    // De oudste partij telt niet mee: je rating ervoor is niet bekend.
+    expect(i.byStrength.equal.games).toBe(3)
   })
   it('telt openingen per kleur, zonder onbekende, met de bijbehorende training', () => {
     expect(i.openings.w[0]).toMatchObject({ id: 'italian', variants: [{ name: 'Italian Game: Two Knights', games: 12 }, { name: 'Italian Game', games: 1 }], tally: { games: 13, score: 96 }, training: 'italiaans' })
