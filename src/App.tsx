@@ -56,7 +56,7 @@ export function App() {
   if (!settings) return null
   setLang(settings.language)
   setJokes(settings.jokes)
-  const [page, a = '', b] = route
+  const [page, a = '', b, c, d] = route
   const section = !page ? 'home' : page === 'game' ? 'games' : page === 'lessons' ? 'training' : page
   // De openingen horen bij de lessen, maar hebben hun eigen adres.
   const here = page === 'lessons' || (page === 'training' && a === 'openings') ? '#/lessons' : `#/${page}/${a}`
@@ -84,11 +84,11 @@ export function App() {
         </div>
       </aside>
       <main>
-        {page === 'game' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
+        {page === 'game' && a ? <ReviewPage key={a} id={a} startPly={Math.max(0, Number(b) || 0)} playing={c === 'play'} settings={settings} onChange={change} />
           : page === 'puzzles' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'level' || a === 'rush' ? a : 'mistakes'} onlyGame={a === 'mistakes' ? b : undefined} first={a === 'level' ? b : undefined} settings={settings} onChange={change} />
           : page === 'lessons' ? <LessonsPage category={a} item={b} settings={settings} />
           : page === 'training' && a === 'today' ? <DailyPage key={b ?? day} part={b} settings={settings} />
-          : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />
+          : page === 'training' ? <TrainingPage phase={a} item={b} sub={c} from={d} settings={settings} onChange={change} />
           : page === 'settings' ? <SettingsPage settings={settings} onChange={change} />
           : page === 'games' ? <GamesPage settings={settings} />
           : page === 'insights' ? <InsightsPage settings={settings} />

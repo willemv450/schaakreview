@@ -2,16 +2,18 @@ import { useEffect, useMemo, useState } from 'react'
 import { EndgameTrainer } from '../components/EndgameTrainer'
 import { Icon } from '../components/Icon'
 import { LessonPlayer } from '../components/LessonPlayer'
+import { PlayOut } from '../components/PlayOut'
 import { OpeningTrainer } from '../components/OpeningTrainer'
 import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { SideSwitch } from '../components/SideSwitch'
 import { TrainingTabs } from '../components/TrainingTabs'
 import type { Color } from '../lib/analysis'
 import { cachedGames, resultOf, sides, type Game } from '../lib/chesscom'
-import { ENDGAMES, LEVEL } from '../lib/endgames'
+import { ENDGAMES, LEVEL, startFen } from '../lib/endgames'
 import { t, tr, type Text } from '../lib/i18n'
 import type { LessonStates } from '../lib/lessons'
-import { OPENINGS, playedIn, quizOf, type Opening } from '../lib/openings'
+import { validFen } from '../lib/play'
+import { itemsOf, OPENINGS, playedIn, quizOf, type Opening } from '../lib/openings'
 import { variantsOf } from '../lib/openings/names'
 import { SETS } from '../lib/puzzles'
 import { getLessons, getTrainingProgress, type Progress, type Settings } from '../lib/store'
@@ -22,9 +24,9 @@ type Phase = 'openings' | 'middlegame' | 'endgame'
 const PHASES: [Phase, Text][] = [['openings', ['Openings', 'Openingen']], ['middlegame', ['Middlegame', 'Middenspel']], ['endgame', ['Endgame', 'Eindspel']]]
 const phaseName = (p: Phase) => tr(PHASES.find(([id]) => id === p)![1])
 
-interface Props { phase: string; item?: string; settings: Settings; onChange: (s: Settings) => void }
+interface Props { phase: string; item?: string; /** Bij een opening: één lijn om te herhalen. Bij een eindspel: 'play', met de stelling in `from`. */ sub?: string; from?: string; settings: Settings; onChange: (s: Settings) => void }
 
-export function TrainingPage({ phase: raw, item, settings, onChange }: Props) {
+export function TrainingPage({ phase: raw, item, sub, from, settings, onChange }: Props) {
   const phase: Phase = PHASES.find(([id]) => id === raw)?.[0] ?? 'openings'
   const [progress, setProgress] = useState<{ openings: Progress; endgames: Progress; lessons: LessonStates } | null>(null)
   const [games, setGames] = useState<Game[]>([])
@@ -42,6 +44,13 @@ export function TrainingPage({ phase: raw, item, settings, onChange }: Props) {
     const o = OPENINGS.find((x) => x.id === item.replace(/^(puzzles|quiz)-/, ''))
     if (o && quiz) return page(`${t('Quiz', 'Quiz')}: ${tr(o.name)}`, <LessonPlayer key={item} lesson={quizOf(o)} back={{ href: openingHref(o.id), name: t('Back to the lines', 'Terug naar de varianten') }} />)
     if (o && puzzles) return page(`${t('Puzzles', 'Puzzels')}: ${tr(o.name)}`, <PuzzleTrainer key={o.id} theme={o.puzzles} side={o.side}><a className="button" href={openingHref(o.id)}>{t('To the lines', 'Naar de varianten')}</a></PuzzleTrainer>)
+    const line = o && itemsOf(o).find((x) => x.key === `${o.id}:${sub}`)
+    if (o && line) return (
+      <div className="page wide">
+        <div className="heading"><div><a className="back" href="#/training/today">← {t('Today’s training', 'Training van vandaag')}</a><h1>{t('Repeat', 'Herhalen')}: {tr(o.name)}</h1></div></div>
+        <OpeningTrainer key={line.key} opening={o} initial={progress.openings} only={line.key} memory after={<a className="button primary" href="#/training/today">{t('Back to today’s training', 'Terug naar de training van vandaag')}</a>} />
+      </div>
+    )
     if (o) return page(tr(o.name), <OpeningTrainer key={o.id} opening={o} initial={progress.openings} quizScore={progress.lessons[`opening-${o.id}`]?.score} />)
   }
   if (phase !== 'openings' && item) {
@@ -49,6 +58,16 @@ export function TrainingPage({ phase: raw, item, settings, onChange }: Props) {
     if (set) return page(tr(set[1]), <PuzzleTrainer key={item + settings.side} theme={item} side={settings.side}><p className="muted">{tr(set[2])}</p><SideSwitch settings={settings} onChange={onChange} /></PuzzleTrainer>)
     const e = phase === 'endgame' && ENDGAMES.find((x) => x.id === item)
     const side: Color = settings.side === 'b' ? 'b' : 'w'
+    if (e && sub === 'play') {
+      const fen = validFen(from) ? from : startFen(e, side)
+      return (
+        <div className="page wide">
+          <div className="heading"><div><a className="back" href={endgameHref(e.id)}>← {tr(e.name)}</a><h1>{t('Play on against Stockfish', 'Verder tegen Stockfish')}</h1></div></div>
+          <PlayOut key={fen} fen={fen} me={side} settings={settings} onChange={onChange}
+            intro={t('From here nobody warns you: a mistake counts, just like in a real game.', 'Vanaf hier waarschuwt niemand je: een fout telt, net als in een echte partij.')} />
+        </div>
+      )
+    }
     if (e) return page(tr(e.name), <EndgameTrainer key={item + side} endgame={e} side={side} />)
   }
 

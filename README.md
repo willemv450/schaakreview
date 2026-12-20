@@ -25,6 +25,8 @@ Openingen staan in `src/lib/openings/`: zetten achter elkaar, met uitleg tussen 
 - Het bord: `src/components/Board.tsx` (en `MiniBoard.tsx`), met de stukkenset Cburnett uit chessground. De bordkleuren die je bij Settings kiest, staan bovenaan `src/styles.css` bij `data-board`.
 - Home (`#/`): je laatste partijen, de volgende puzzel, je trainingsvoortgang en een kleine ratinggrafiek. De partijenlijst staat op `#/games`.
 - Puzzeluitleg: `src/lib/coach.ts` legt goede en foute zetten uit vanuit de stelling en `tactics.ts`; zonder duidelijke reden toont hij het oordeel van Stockfish.
+- Openingslijnen herhalen: `src/lib/repeat.ts` laat een geleerde lijn terugkomen na 1, 3, 7 en 14 dagen. Opgeslagen onder `openingReviews`, ook in de back-up.
+- Verder spelen tegen Stockfish: `src/lib/play.ts` bevat de vijf sterktes, `src/components/PlayOut.tsx` het scherm.
 - Puzzle Rush (`#/puzzles/rush`): `src/lib/rush.ts` bevat de regels, het record staat onder `puzzleRush` en gaat mee in de back-up.
 - Coach Tyrone: zijn gezichten en het wolkje staan in `src/components/Tyrone.tsx`, zijn vaste uitspraken in `src/lib/tyrone.ts` (alleen grapjes, nooit schaakinhoud; uit te zetten bij Settings). Die staan in het groene wolkje, los van de schaakuitleg, en beginnen met een Jamaicaanse uitdrukking. De hintstappen staan in `src/lib/hints.ts`.
 - Training van vandaag (`#/training/today`): de keuzeregels, de reeks en de uitleg staan in `src/lib/daily.ts`. Vaste regels, geen AI; zonder genoeg gegevens zijn het algemene oefeningen.

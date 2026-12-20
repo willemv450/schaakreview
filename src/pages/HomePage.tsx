@@ -5,7 +5,7 @@ import { t, tr } from '../lib/i18n'
 import { LESSONS, nextLesson, type LessonStates } from '../lib/lessons'
 import { mistakePuzzles, takePuzzle, type Puzzle } from '../lib/puzzles'
 import { lessonProgress, mainTimeClass, nextOpening, ratingSeries, type RatingPoint } from '../lib/stats'
-import { getDaily, getLessons, getProgress, getStats, getSummaries, getTrainingProgress, type MistakeProgress, type Progress, type PuzzleStats, type Settings, type Summary } from '../lib/store'
+import { getDaily, getDue, getLessons, getProgress, getStats, getSummaries, getTrainingProgress, type MistakeProgress, type Progress, type PuzzleStats, type Settings, type Summary } from '../lib/store'
 import { Icon, type IconName } from '../components/Icon'
 import { MiniBoard } from '../components/MiniBoard'
 import { useGames } from '../components/useGames'
@@ -14,7 +14,7 @@ import { openingHref } from '../lib/routes'
 
 const DAY = 86_400_000
 
-interface Saved { summaries: Record<string, Summary>; stats: PuzzleStats; mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates; session?: Session; days: Days }
+interface Saved { summaries: Record<string, Summary>; stats: PuzzleStats; mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates; session?: Session; days: Days; due: number }
 
 export function HomePage({ settings }: { settings: Settings }) {
   const { username } = settings
@@ -22,9 +22,9 @@ export function HomePage({ settings }: { settings: Settings }) {
   const [saved, setSaved] = useState<Saved | null>(null)
 
   useEffect(() => {
-    Promise.all([getSummaries(), getStats(), getProgress(), getTrainingProgress(), getLessons(), getDaily()])
-      .then(([summaries, stats, mistakes, training, lessons, daily]) => setSaved({ summaries, stats, mistakes, ...training, lessons, ...daily }))
-  }, [])
+    Promise.all([getSummaries(), getStats(), getProgress(), getTrainingProgress(), getLessons(), getDaily(), getDue(settings.side)])
+      .then(([summaries, stats, mistakes, training, lessons, daily, due]) => setSaved({ summaries, stats, mistakes, ...training, lessons, ...daily, due: due.length }))
+  }, [settings.side])
 
   return (
     <div className="page wide home">
@@ -114,6 +114,7 @@ function TodayCard({ saved }: { saved: Saved | null }) {
         const part = session?.parts[i], ok = !!part && partDone(part)
         return <li key={k} className={ok ? 'known' : 'muted'}><Icon name={ok ? 'check' : PART_ICON[k]} /> {part ? partName(part) : tr(PART_NAME[k])}</li>
       })}</ol>
+      {!!saved?.due && <p><a href="#/training/today">{t(`${saved.due} opening ${saved.due === 1 ? 'line' : 'lines'} to repeat today`, `${saved.due} ${saved.due === 1 ? 'openingslijn' : 'openingslijnen'} om vandaag te herhalen`)}</a></p>}
       <div className="home-actions">
         <a className={`button ${ready ? '' : 'primary'}`} href={busy && !ready ? `#/training/today/${nextPart(session!) + 1}` : '#/training/today'}>{ready ? t('See the result', 'Bekijk het resultaat') : busy ? t('Continue', 'Verder') : t('Start', 'Begin')}</a>
         <span className="muted">{run.now ? t(`${dayCount(run.now)} in a row, best ${run.best}`, `${dayCount(run.now)} op rij, beste ${run.best}`) : t('Finish all four parts to start a streak.', 'Maak alle vier af en je reeks begint.')}</span>

@@ -6,6 +6,7 @@ import { lang, locale, setLang, t, tr, type Text } from './i18n'
 import { CATEGORIES, LESSONS } from './lessons'
 import { itemsOf, OPENINGS, parseLine } from './openings'
 import { SETS, THEMES } from './puzzles'
+import { STRENGTHS } from './play'
 import { SAYINGS } from './tyrone'
 import { DEFAULT_SETTINGS, parseBackup } from './store'
 
@@ -31,6 +32,7 @@ const texts: [string, Text][] = [
     ...l.steps.flatMap((s): [string, Text][] => [[`stap ${l.id}`, plain(s.text)], ...(s.ask ? [[`antwoord ${l.id}`, plain(s.ask.good)] as [string, Text]] : [])]),
     ...l.quiz.flatMap((q): [string, Text][] => [[`vraag ${l.id}`, plain(q.text)], [`waarom ${l.id}`, plain(q.why)], ...(q.options ?? []).filter((o) => o[0][0] !== '[').map((o): [string, Text] => [`keuze ${l.id}`, plain(o)])]),
   ]),
+  ...STRENGTHS.map((s): [string, Text] => ['sterkte', s.name]),
   ...Object.values(LEVEL).map((l): [string, Text] => ['level', l]),
   ...THEMES.map(([id, name]): [string, Text] => [`theme ${id}`, name]),
   ...[...SETS.middlegame, ...SETS.endgame].flatMap(([id, name, text]): [string, Text][] => [[`set ${id}`, name], [`set ${id}`, text]]),

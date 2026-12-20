@@ -21,6 +21,7 @@ export class Engine {
   private worker = new Worker(`${import.meta.env.BASE_URL}engine/stockfish-18-lite-single.js`)
   private fail: (e: Error) => void = () => {}
   private ready: Promise<unknown>
+  private width = 2
 
   constructor() {
     this.worker.onerror = () => this.fail(new Error(t('The chess engine could not start. Reload the page.', 'De schaakengine kon niet starten. Herlaad de pagina.')))
@@ -35,13 +36,16 @@ export class Engine {
       commands.forEach((c) => this.worker.postMessage(c))
     })
   }
-  async evaluate(fen: string, nodes: number): Promise<PositionEval> {
+  /** `width`: hoeveel zetten hij naast elkaar beoordeelt. */
+  async evaluate(fen: string, nodes: number, width = 2): Promise<PositionEval> {
     const chess = new Chess(fen)
     const over = terminalScore(chess)
     if (over) return { score: over, lines: [] }
     await this.ready
     const lines: Line[] = []
-    await this.ask([`position fen ${fen}`, `go nodes ${nodes}`], (t) => {
+    const resize = width === this.width ? [] : [`setoption name MultiPV value ${width}`]
+    this.width = width
+    await this.ask([...resize, `position fen ${fen}`, `go nodes ${nodes}`], (t) => {
       const info = parseInfo(t, chess.turn())
       if (info) lines[info.index] = info.line
       return t.startsWith('bestmove')

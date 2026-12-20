@@ -4,7 +4,9 @@ import { prettySan } from '../lib/explain'
 import { t, tr } from '../lib/i18n'
 import { itemsOf, parseLine, type Opening, type Trap } from '../lib/openings'
 import { play, playMove } from '../lib/sound'
-import { recordPracticed, recordProgress, type Progress } from '../lib/store'
+import { dayOf } from '../lib/daily'
+import { whenBack, type Repeat } from '../lib/repeat'
+import { finishLine, type Progress } from '../lib/store'
 import { saying } from '../lib/tyrone'
 import { Board } from './Board'
 import { Icon } from './Icon'
@@ -20,13 +22,16 @@ function wrongUci(line: Trap, before?: string) {
 /**
  * Eerst elke zet voorgedaan krijgen, daarna dezelfde variant uit het hoofd.
  * `only`, `after` en `onDone`: voor de dagelijkse training, met één variant. Klaar is: één keer uit je hoofd uitgespeeld.
+ * `memory`: een lijn die terugkomt, dus meteen uit je hoofd.
  */
-export function OpeningTrainer({ opening, initial, quizScore, only, after, onDone }: { opening: Opening; initial: Progress; quizScore?: number; only?: string; after?: ReactNode; onDone?: () => void }) {
+export function OpeningTrainer({ opening, initial, quizScore, only, memory, after, onDone }: { opening: Opening; initial: Progress; quizScore?: number; only?: string; memory?: boolean; after?: ReactNode; onDone?: () => void }) {
   const items = useMemo(() => itemsOf(opening), [opening])
   const firstOpen = items.findIndex((x) => (only ? x.key === only : !initial[x.key]))
   const [known, setKnown] = useState(initial)
   const [index, setIndex] = useState(Math.max(0, firstOpen))
-  const [learn, setLearn] = useState(true)
+  const [learn, setLearn] = useState(!memory)
+  /** Wanneer de lijn die je net uitspeelde terugkomt. */
+  const [next, setNext] = useState<Repeat>()
   const [ply, setPly] = useState(0)
   const [errors, setErrors] = useState(0)
   /** De foute zet die je net speelde. */
@@ -61,18 +66,19 @@ export function OpeningTrainer({ opening, initial, quizScore, only, after, onDon
     setPly(ply + 1)
     if (ply + 1 < moves.length) return
     play('right', 0.2)
-    if (!learn) { recordPracticed(items[index].key); onDone?.() }
-    if (!learn && !errors) {
-      const { key } = items[index]
-      recordProgress('openingProgress', key)
-      setKnown((k) => ({ ...k, [key]: (k[key] ?? 0) + 1 }))
-    }
+    if (learn) return
+    const { key } = items[index]
+    setNext(undefined)
+    finishLine(key, !errors).then(setNext)
+    onDone?.()
+    if (!errors) setKnown((k) => ({ ...k, [key]: (k[key] ?? 0) + 1 }))
   }
 
   const { line, trap } = items[index]
   const nextItem = items[index + 1]
   // Trap je in de valkuil zelf, dan is de uitleg nuttiger dan alleen de goede zet.
   const trapped = missed && missed === wrongUci(line, target?.before)
+  const comesBack = done && !learn ? whenBack(next, dayOf(new Date())) : ''
   const quizHref = openingHref(opening.id, 'quiz')
   const text = done ? (learn ? t('That was the line. Can you do it without help?', 'Dat was de variant. Lukt het ook zonder hulp?')
       : errors ? t(`Finished with ${errors} ${errors === 1 ? 'slip' : 'slips'}. Try it once more without errors.`, `Afgerond met ${errors} ${errors === 1 ? 'vergissing' : 'vergissingen'}. Probeer het nog eens foutloos.`)
@@ -95,6 +101,7 @@ export function OpeningTrainer({ opening, initial, quizScore, only, after, onDon
             title={trapped ? t('That is the trap!', 'Dat is de valkuil!') : `${trap ? `${t('Trap', 'Valkuil')}: ` : ''}${tr(line.name)}`}
             says={done && !learn && !errors ? saying('solved', items[index].key) : null}>
             <p>{mine && learn && <b>{prettySan(target.san)}: </b>}{text}</p>
+            {comesBack && <p className="note">{comesBack}</p>}
           </Coach>
           <div className="actions">
             {done && (learn || errors > 0) && <button className={after && !learn ? '' : 'primary'} autoFocus={learn || !after} onClick={() => restart(index, false)}>{learn ? t('Now from memory', 'Nu uit je hoofd') : t('Once more', 'Nog een keer')}</button>}

@@ -7,6 +7,7 @@ import { LESSONS, lessonsOf, type Category, type LessonStates } from './lessons'
 import { itemsOf, OPENINGS, playedIn } from './openings'
 import { mistakePuzzles, themeName, TRAINABLE, type Puzzle } from './puzzles'
 import { mainTimeClass } from './stats'
+import type { DueLine } from './repeat'
 import type { MistakeProgress, Progress, PuzzleStats, Settings, Summary } from './store'
 
 /**
@@ -34,7 +35,7 @@ export const addResult = (old: ThemeStats, themes: string[], solved: boolean): T
 
 export interface MistakesPart { kind: 'mistakes'; puzzles: Puzzle[]; results: boolean[]; why: { own: number; open: number; games: number } | null }
 export interface ThemePart { kind: 'theme'; theme: string; puzzles: Puzzle[]; results: boolean[]; why: { from: 'puzzles'; solved: number; played: number } | { from: 'mistakes'; missed: number; games: number } | null }
-export interface OpeningPart { kind: 'opening'; opening: string; item: string; doneAt?: number; why: { score: number; games: number } | null }
+export interface OpeningPart { kind: 'opening'; opening: string; item: string; doneAt?: number; /** `again`: een geleerde lijn die na zoveel dagen terugkomt. */ why: { score: number; games: number } | { again: number } | null }
 export interface LessonPart { kind: 'lesson'; type: 'lesson' | 'play'; id: string; doneAt?: number; why: { tempo: string; onTime: number; losses: number; because: 'often' | 'rare' | 'recent' | 'last' | 'again' } | null }
 export type Part = MistakesPart | ThemePart | OpeningPart | LessonPart
 export type PartKind = Part['kind']
@@ -57,6 +58,8 @@ export type Days = Record<string, number>
 export interface Known {
   games: Game[]; username: string; side: Settings['side']; summaries: Record<string, Summary>
   mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates; practiced: Practiced; themes: ThemeStats
+  /** Geleerde openingslijnen die vandaag terugkomen. */
+  due?: DueLine[]
 }
 
 // ---------- Keuzeregels ----------
@@ -107,8 +110,11 @@ const lastAt = (k: Known, key: string, progress: Progress) => k.practiced[key] ?
 /**
  * Een variant of valkuil uit de openingen die je zelf speelt, de laagste score eerst.
  * Wat je oefende komt pas terug als al het andere geweest is, ook als het niet foutloos ging.
+ * Een geleerde lijn die vandaag aan de beurt is gaat voor.
  */
 export function chooseOpening(k: Known): Pick<OpeningPart, 'opening' | 'item' | 'why'> {
+  const [due] = k.due ?? []
+  if (due) return { opening: due.opening, item: due.key, why: { again: due.days } }
   const mine = OPENINGS.filter((o) => k.side === 'both' || o.side === k.side)
   const played = mine.map((o) => ({ o, n: tally(k.games.filter((g) => playedIn(o, g, k.username)), k.username) })).filter((x) => x.n.games >= MIN_GAMES)
     .sort((a, b) => a.n.score - b.n.score || b.n.games - a.n.games)
@@ -244,7 +250,9 @@ export function reason(p: Part): string | null {
         : t(`In your last ${w.games} reviewed games you missed the idea “${name}” ${w.missed} times, so you get five puzzles on it.`, `In je laatste ${w.games} gereviewde partijen miste je ${w.missed} keer het idee “${name}”, dus daarover krijg je vijf puzzels.`)
     }
     case 'opening': {
-      const name = tr(openingOf(p).name), { score, games } = p.why
+      const name = tr(openingOf(p).name)
+      if ('again' in p.why) { const n = p.why.again; return t(`You learned a line from “${name}” before. After ${n} ${n === 1 ? 'day' : 'days'} it comes back, so you don’t forget it.`, `Je leerde eerder een variant uit “${name}”. Na ${n} ${n === 1 ? 'dag' : 'dagen'} komt die terug, zodat je hem niet vergeet.`) }
+      const { score, games } = p.why
       return t(`“${name}” scores ${score}% over ${games} games, so we practise a line from it.`, `“${name}” levert je ${score}% op uit ${games} partijen, dus daar oefenen we iets uit.`)
     }
     case 'lesson': {

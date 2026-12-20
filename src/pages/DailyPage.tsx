@@ -14,16 +14,18 @@ import {
 import { ENDGAMES } from '../lib/endgames'
 import { t, tr } from '../lib/i18n'
 import { LESSONS, type LessonStates } from '../lib/lessons'
-import { OPENINGS } from '../lib/openings'
+import { itemsOf, OPENINGS } from '../lib/openings'
+import type { DueLine } from '../lib/repeat'
+import { lineHref } from '../lib/routes'
 import { applyResult, takePuzzle } from '../lib/puzzles'
-import { getDaily, getLessons, getPracticed, getProgress, getStats, getSummaries, getThemes, getTrainingProgress, recordMistake, recordThemes, saveSession, saveStats, updateSession, type Progress, type Settings } from '../lib/store'
+import { getDaily, getDue, getLessons, getPracticed, getProgress, getStats, getSummaries, getThemes, getTrainingProgress, recordMistake, recordThemes, saveSession, saveStats, updateSession, type Progress, type Settings } from '../lib/store'
 import { MOOD, saying } from '../lib/tyrone'
 
 const HOME = '#/training/today'
 export const PART_ICON: Record<PartKind, IconName> = { mistakes: 'mistakes', theme: 'puzzle', opening: 'openings', lesson: 'lessons' }
 export const dayCount = (n: number) => t(`${n} ${n === 1 ? 'day' : 'days'}`, `${n} ${n === 1 ? 'dag' : 'dagen'}`)
 
-interface Loaded { session: Session; days: Days; openings: Progress; lessons: LessonStates }
+interface Loaded { session: Session; days: Days; openings: Progress; lessons: LessonStates; due: DueLine[] }
 type Change = (change: (s: Session) => Session) => void
 
 /** Leest alles wat je al deed en maakt daar de training van vandaag van. */
@@ -36,7 +38,8 @@ async function compose(settings: Settings, signal: AbortSignal, old?: Session): 
     games = await cachedGames(username)
   }
   const [summaries, mistakes, training, lessons, practiced, themes, stats] = await Promise.all([getSummaries(), getProgress(), getTrainingProgress(), getLessons(), getPracticed(), getThemes(), getStats()])
-  return createSession({ games, username, side, summaries, mistakes, ...training, lessons, practiced, themes }, stats, (theme, s) => takePuzzle(theme, side, s), new Date(), old)
+  const due = await getDue(side)
+  return createSession({ due, games, username, side, summaries, mistakes, ...training, lessons, practiced, themes }, stats, (theme, s) => takePuzzle(theme, side, s), new Date(), old)
 }
 
 /** De training van vandaag. `part` is het onderdeel (1 tot 4); zonder `part` zie je het overzicht. */
@@ -58,8 +61,8 @@ export function DailyPage({ part, settings }: { part?: string; settings: Setting
         if (!live()) return
         await saveSession(session)
       }
-      const [training, lessons] = await Promise.all([getTrainingProgress(), getLessons()])
-      if (live()) setData({ session: session!, days, openings: training.openings, lessons })
+      const [training, lessons, due] = await Promise.all([getTrainingProgress(), getLessons(), getDue(settings.side)])
+      if (live()) setData({ session: session!, days, openings: training.openings, lessons, due })
     })().catch((e: Error) => { if (live()) setError(e instanceof TypeError ? t('The puzzles could not be loaded. Check your connection and try again.', 'De puzzels konden niet worden geladen. Controleer je verbinding en probeer het opnieuw.') : e.message) })
     return () => ctrl.abort()
     // Alleen je naam en kleur bepalen de keuze; geluid aan- of uitzetten begint niet opnieuw.
@@ -118,7 +121,26 @@ function Overview({ data, title, onNew }: { data: Loaded; title: string; onNew: 
         {ready && <a className="button primary" href="#/games">{t('To your games', 'Naar je partijen')}</a>}
         {!ready && (!busy || session.day !== today) && <button onClick={onNew}>{t('Make a new training', 'Maak een nieuwe training')}</button>}
       </div>
+      <DueLines due={data.due} session={session} />
     </div>
+  )
+}
+
+/** Zoveel lijnen tegelijk in beeld; daarna schuift de rest door. */
+const SHOWN = 5
+/** Geleerde openingslijnen die vandaag terugkomen, naast de lijn die al in de training zit. */
+function DueLines({ due, session }: { due: DueLine[]; session: Session }) {
+  const part = session.parts[2], list = due.filter((d) => partDone(part) || d.key !== part.item)
+  if (!list.length) return null
+  return (
+    <section className="block repeats">
+      <h2>{t('Opening lines to repeat', 'Openingslijnen om te herhalen')}</h2>
+      <p className="muted">{t('You learned these. They come back after 1, 3, 7 and 14 days.', 'Deze heb je geleerd. Ze komen terug na 1, 3, 7 en 14 dagen.')}{list.length > SHOWN && t(` ${list.length} are waiting, these come first.`, ` Er wachten er ${list.length}, deze gaan voor.`)}</p>
+      <ol className="parts">{list.slice(0, SHOWN).map((d) => {
+        const o = OPENINGS.find((x) => x.id === d.opening)!, { line, trap } = itemsOf(o).find((x) => x.key === d.key)!
+        return <li key={d.key}><a href={lineHref(d.key)}><Icon name="openings" /><span><b>{tr(o.name)}</b><span className="muted">{trap && `${t('Trap', 'Valkuil')}: `}{tr(line.name)}</span></span><small className="muted">{t(`after ${dayCount(d.days)}`, `na ${dayCount(d.days)}`)}</small></a></li>
+      })}</ol>
+    </section>
   )
 }
 
@@ -171,7 +193,7 @@ function Puzzles({ part, change, next }: { part: MistakesPart | ThemePart; chang
 }
 
 function OpeningBody({ part, data, change, after }: { part: OpeningPart; data: Loaded; change: Change; after: React.ReactNode }) {
-  return <OpeningTrainer opening={OPENINGS.find((o) => o.id === part.opening)!} initial={data.openings} only={part.item} after={after} onDone={() => change(finishPart('opening', Date.now()))} />
+  return <OpeningTrainer opening={OPENINGS.find((o) => o.id === part.opening)!} initial={data.openings} only={part.item} memory={!!part.why && 'again' in part.why} after={after} onDone={() => change(finishPart('opening', Date.now()))} />
 }
 
 function LessonBody({ part, data, settings, change, after }: { part: LessonPart; data: Loaded; settings: Settings; change: Change; after: React.ReactNode }) {

@@ -5,6 +5,8 @@ import { factsOf, type GameFacts } from './facts'
 import { t, type Lang, type Text } from './i18n'
 import type { LessonState, LessonStates } from './lessons/types'
 import type { GameReview } from './review'
+import { strengthOf, type Strength } from './play'
+import { afterLine, dueLines, mergeRepeats, repeatOf, type DueLine, type Repeat, type Repeats } from './repeat'
 import { mergeRush, type RushMode, type RushRecords } from './rush'
 
 /** Alles staat in IndexedDB van deze browser. */
@@ -17,7 +19,7 @@ export type BoardTheme = typeof BOARD_THEMES[number][0]
 export const boardTheme = (x: unknown): BoardTheme => BOARD_THEMES.find(([id]) => id === x)?.[0] ?? 'green'
 
 /** `jokes`: of coach Tyrone soms een grap maakt. Uit: alleen de zakelijke uitleg. */
-export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color; language: Lang; jokes: boolean; board: BoardTheme }
+export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color; language: Lang; jokes: boolean; board: BoardTheme; /** Hoe sterk Stockfish speelt als je verder speelt vanaf een stelling. */ strength: Strength }
 export interface PuzzleStats { rating: number; streak: number; bestStreak: number; solved: number; played: number; seen: string[] }
 export type MistakeProgress = Record<string, { tries: number; solvedAt?: number; lastAt: number }>
 
@@ -28,7 +30,7 @@ export interface Batch { ids: string[]; total: number }
 export type Progress = Record<string, number>
 
 // Een eigen standaardnaam kan in .env.local staan. Dat bestand blijft op deze computer.
-export const DEFAULT_SETTINGS: Settings = { username: import.meta.env.VITE_USERNAME ?? '', depth: 'normaal', sound: true, side: 'both', language: 'en', jokes: true, board: 'green' }
+export const DEFAULT_SETTINGS: Settings = { username: import.meta.env.VITE_USERNAME ?? '', depth: 'normaal', sound: true, side: 'both', language: 'en', jokes: true, board: 'green', strength: strengthOf(undefined) }
 export const DEFAULT_STATS: PuzzleStats = { rating: 1000, streak: 0, bestStreak: 0, solved: 0, played: 0, seen: [] }
 
 export const getSettings = async () => ({ ...DEFAULT_SETTINGS, ...(await get<Settings>('settings')) })
@@ -91,10 +93,23 @@ export async function saveLesson(id: string, change: LessonState) {
 
 /** Wanneer je een variant of eindspel voor het laatst uitspeelde, met of zonder fouten. */
 export const getPracticed = async () => (await get<Practiced>('practicedAt')) ?? {}
-export async function recordPracticed(key: string) {
-  const at = Date.now()
+export async function recordPracticed(key: string, at = Date.now()) {
   await update<Practiced>('practicedAt', (old = {}) => ({ ...old, [key]: at }))
   await countToday(key, at)
+}
+
+export const getRepeats = async () => (await get<Repeats>('openingReviews')) ?? {}
+const repeatInput = async () => ({ openings: (await getTrainingProgress()).openings, practiced: await getPracticed(), repeats: await getRepeats() })
+/** De openingslijnen die vandaag terugkomen. */
+export const getDue = async (side: Settings['side'], now = new Date()): Promise<DueLine[]> => dueLines(await repeatInput(), side, dayOf(now))
+/** Je speelde een openingslijn uit je hoofd uit. Geeft terug wanneer hij weer aan de beurt is. */
+export async function finishLine(key: string, flawless: boolean, now = new Date()): Promise<Repeat | undefined> {
+  // Eerst kijken waar de lijn stond: de datum van vandaag hoort daar nog niet bij.
+  const next = afterLine(repeatOf(key, await repeatInput(), dayOf(now)), flawless, dayOf(now), now.getTime())
+  if (next) await update<Repeats>('openingReviews', (old) => ({ ...old, [key]: next }))
+  await recordPracticed(key, now.getTime())
+  if (flawless) await recordProgress('openingProgress', key)
+  return next
 }
 async function countToday(key: string, at: number) {
   if (await get('trainingSession')) await updateSession(alsoDone(key, at, dayOf(new Date())))
@@ -118,7 +133,7 @@ export async function updateSession(change: (s: Session) => Session, now = new D
   return after
 }
 
-const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt|puzzleRush)$/
+const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt|puzzleRush|openingReviews)$/
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
 const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts', 'trainingDays', 'practicedAt']
 
@@ -146,6 +161,7 @@ export async function importBackup(text: string): Promise<number> {
   for (const [key, value] of Object.entries(data))
     // Een oudere training uit de back-up mag die van vandaag niet wissen.
     if (key === 'trainingSession') await update<Session>(key, (old) => (old && old.createdAt > (value as Session).createdAt ? old : value as Session))
+    else if (key === 'openingReviews') await update<Repeats>(key, (old) => mergeRepeats(old, value as Repeats))
     else if (key === 'puzzleRush') await update<RushRecords>(key, (old) => mergeRush(old, value as RushRecords))
     else await (MERGED.includes(key) ? update(key, (old) => ({ ...(old as object), ...value })) : set(key, value))
   return Object.keys(data).filter((k) => k.startsWith('review:')).length

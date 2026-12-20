@@ -39,6 +39,10 @@ export const itemsOf = (o: Opening): { key: string; line: Line; trap: boolean }[
 export const playedIn = (o: Opening, g: Game, username: string) =>
   colorOf(g, username) === o.side && o.families.includes(familyOf(g) ?? '') && (!o.first || o.first.test(firstMoves(g.pgn)))
 
+/** De les die bij jouw kant van deze partij hoort. Passen er meer, dan de meest gerichte. */
+export const lessonFor = (g: Game, username: string): Opening | undefined =>
+  OPENINGS.filter((o) => playedIn(o, g, username)).sort((a, b) => +!a.first - +!b.first || a.families.length - b.families.length)[0]
+
 /** De quiz van een opening: drie keer zelf de zet vinden, in de vorm van een les zonder stappen. */
 export function quizOf(o: Opening): Lesson {
   return {

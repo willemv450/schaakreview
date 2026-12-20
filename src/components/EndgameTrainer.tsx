@@ -9,6 +9,8 @@ import { applyUci } from '../lib/review'
 import { play, playMove } from '../lib/sound'
 import { recordPracticed, recordProgress } from '../lib/store'
 import { Board } from './Board'
+import { playEndgameHref } from '../lib/routes'
+import { PlayLink } from './PlayOut'
 import { Side } from './Side'
 
 type Phase = 'mine' | 'waiting' | 'failed' | 'done'
@@ -114,6 +116,7 @@ export function EndgameTrainer({ endgame, side, after, onDone }: { endgame: Endg
               <button onClick={showHint} disabled={phase !== 'mine' || !!hint}>{t('Show a good move', 'Toon een goede zet')}</button>
               <button onClick={reset} disabled={!state.moves}>{t('Restart', 'Opnieuw')}</button>
             </>}
+            {!after && phase !== 'waiting' && phase !== 'failed' && <PlayLink fen={state.fen} href={playEndgameHref(endgame.id, state.fen)} />}
           </div>
         </div>
         <div className="tips"><h2>{t('How to approach it', 'Zo pak je het aan')}</h2><ol>{endgame.tips.map((tip) => <li key={tip[1]}>{tr(tip)}</li>)}</ol></div>

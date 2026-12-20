@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Chess } from 'chess.js'
 import { LABELS, scoreText, whiteWin, type Color } from '../lib/analysis'
 import { cachedGames, clocks, colorOf, openingOf, sides, syncGames, type Game } from '../lib/chesscom'
 import { analyseGame, loadMoves } from '../lib/engine'
 import { idea } from '../lib/coach'
 import { prettySan, reviewSay } from '../lib/explain'
-import { t } from '../lib/i18n'
+import { t, tr } from '../lib/i18n'
 import { applyUci, REVIEW_VERSION, uciOf, type GameReview, type ReviewMove } from '../lib/review'
 import { playMove } from '../lib/sound'
 import { getReview, saveReview, type Settings } from '../lib/store'
+import { lessonFor } from '../lib/openings'
+import { openingHref, playGameHref } from '../lib/routes'
 import { Board } from '../components/Board'
+import { PlayLink, PlayOut } from '../components/PlayOut'
 import { EvalGraph } from '../components/EvalGraph'
 import { Badge, labelName } from '../components/labels'
 import { Coach, type Tone } from '../components/Tyrone'
@@ -25,7 +29,9 @@ async function findGame(id: string, username: string, signal: AbortSignal): Prom
   return game
 }
 
-export function ReviewPage({ id, startPly, settings: { username, depth } }: { id: string; startPly: number; settings: Settings }) {
+/** `playing`: verder spelen tegen Stockfish vanaf zet `startPly`, in plaats van de review. */
+export function ReviewPage({ id, startPly, playing, settings, onChange }: { id: string; startPly: number; playing: boolean; settings: Settings; onChange: (s: Settings) => void }) {
+  const { username, depth } = settings
   const [game, setGame] = useState<Game | null>(null)
   const [review, setReview] = useState<GameReview | null>(null)
   const [progress, setProgress] = useState(0)
@@ -52,7 +58,21 @@ export function ReviewPage({ id, startPly, settings: { username, depth } }: { id
   }, [id, username, depth, attempt])
 
   if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/games">{t('Back to your games', 'Terug naar je partijen')}</a></div> : <p className="muted">{t('Loading game…', 'Partij laden…')}</p>}</div>
+  if (playing) return <PlayFrom game={game} ply={startPly} settings={settings} onChange={onChange} />
   return <Viewer {...{ game, review, progress, error, username, startPly }} redo={() => { setReview(null); setAttempt((n) => n + 1) }} />
+}
+
+function PlayFrom({ game, ply, settings, onChange }: { game: Game; ply: number; settings: Settings; onChange: (s: Settings) => void }) {
+  const { moves } = useMemo(() => loadMoves(game.pgn), [game])
+  const at = Math.min(ply, moves.length), fen = moves[at - 1]?.after ?? moves[0]?.before ?? new Chess().fen()
+  const move = Math.floor(at / 2) + 1
+  return (
+    <div className="page wide">
+      <div className="heading"><div><a className="back" href={`#/game/${game.id}/${at}`}>← {t('Back to the review', 'Terug naar de review')}</a><h1>{t('Play on against Stockfish', 'Verder tegen Stockfish')}</h1></div></div>
+      <PlayOut key={fen} fen={fen} me={colorOf(game, settings.username)} settings={settings} onChange={onChange}
+        intro={t(`You continue your game against ${sides(game, settings.username).them.name} from move ${move}.`, `Je speelt je partij tegen ${sides(game, settings.username).them.name} verder vanaf zet ${move}.`)} />
+    </div>
+  )
 }
 
 interface ViewerProps { game: Game; review: GameReview | null; progress: number; error: string; username: string; startPly: number; redo: () => void }
@@ -79,6 +99,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
   }, [game])
   const times = useMemo(() => clocks(game.pgn), [game])
   const me = colorOf(game, username)
+  const lesson = useMemo(() => lessonFor(game, username), [game, username])
   const [ply, setPly] = useState(Math.min(startPly, moves.length))
   const [view, setView] = useState<Color>(me)
   const list = useRef<HTMLOListElement>(null)
@@ -176,6 +197,8 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
             <div className="actions">
               {nextMistake && <button className="primary" onClick={() => go(nextMistake)}>{nextMistake === mistakes[0] ? t('To your first mistake', 'Naar je eerste fout') : t('Your next mistake', 'Volgende fout van jou')}</button>}
               {mistakes.length > 0 && <a className="button" href={`#/puzzles/mistakes/${game.id}`}>{t('Practise these mistakes', 'Oefen deze fouten')}</a>}
+              {lesson && <a className="button" href={openingHref(lesson.id)} title={tr(lesson.name)}>{t('Practise this opening', 'Oefen deze opening')}</a>}
+              <PlayLink fen={last?.after ?? start} href={playGameHref(game.id, ply)} onClick={() => history.replaceState(history.state, '', `#/game/${game.id}/${ply}`)} />
             </div>
           </div>
           <EvalGraph review={review} ply={ply} onSelect={go} />

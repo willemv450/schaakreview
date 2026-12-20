@@ -45,4 +45,9 @@ export function readHash(hash: string): string[] {
 }
 
 export const openingHref = (id: string, kind?: 'quiz' | 'puzzles') => `#/training/openings/${kind ? `${kind}-` : ''}${english(OPENING, id)}`
+/** Verder spelen tegen Stockfish, vanaf een zet uit je partij of vanaf een stelling in een eindspel. */
+export const playGameHref = (id: string, ply: number) => `#/game/${id}/${ply}/play`
+export const playEndgameHref = (id: string, fen: string) => `${endgameHref(id)}/play/${encodeURIComponent(fen)}`
+/** Eén lijn uit een opening, uit je hoofd. De sleutel is bijvoorbeeld "italiaans:v0". */
+export const lineHref = (key: string) => { const [id, item] = key.split(':'); return `${openingHref(id)}/${item}` }
 export const endgameHref = (id: string) => `#/training/endgame/${english(ENDGAME, id)}`
