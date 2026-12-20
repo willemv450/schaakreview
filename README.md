@@ -8,7 +8,7 @@ Dubbelklik op `Start Schaakreview.bat`. De site opent op http://localhost:4173. 
 
 ## Waar staan mijn gegevens?
 Reviews en puzzelvoortgang staan alleen in de browser waarin je de site gebruikt. Wis je de browsergegevens, dan ben je ze kwijt.
-Download daarom af en toe een back-up bij Instellingen.
+Download daarom af en toe een back-up bij Instellingen. Start herinnert je eraan als de laatste meer dan 14 dagen oud is.
 
 ## Ontwikkelen
 - `npm run dev`: site met automatisch verversen

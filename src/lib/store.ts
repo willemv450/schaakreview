@@ -137,6 +137,10 @@ const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|o
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
 const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts', 'trainingDays', 'practicedAt']
 
+/** Wanneer je op dit apparaat voor het laatst een back-up maakte. Staat bewust niet in de back-up zelf. */
+export const getBackupAt = () => get<number>('backupAt')
+export const saveBackupAt = (at: number) => set('backupAt', at)
+
 export async function exportBackup(): Promise<string> {
   const data = Object.fromEntries((await entries()).filter(([k]) => BACKUP_KEY.test(String(k))))
   return JSON.stringify({ app: 'schaaksite', version: 1, exportedAt: new Date().toISOString(), data })

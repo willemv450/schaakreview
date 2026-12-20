@@ -100,6 +100,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .spark svg { grid-row: 1 / 3; width: 100%; height: 100%; overflow: visible; }
 .spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .spark span:last-child { align-self: end; }
+.spark-dates { display: flex; justify-content: space-between; gap: 1rem; margin-top: .3rem; font-size: .8rem; }
 
 /* Inzichten */
 .insights .heading { display: grid; justify-content: start; }
@@ -125,7 +126,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .variants li { display: flex; justify-content: space-between; gap: 1rem; }
 .loss-rows li { display: grid; grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr) 2.5rem 3rem; align-items: center; gap: .75rem; }
 .loss-rows li > b, .loss-rows li > .muted { text-align: right; }
-.loss-rows.per-game li { grid-template-columns: minmax(0, 1fr) 3rem 5.5rem; }
+.loss-rows.per-game li { grid-template-columns: minmax(0, 1fr) 2.5rem 4.9rem; }
 .meter { height: 8px; background: var(--raised); border-radius: 4px; overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--muted); border-radius: 4px; }
 .wide-card { grid-column: 1 / -1; }
@@ -171,6 +172,8 @@ progress::-moz-progress-bar { background: var(--accent); }
 .page.narrow { max-width: 620px; display: grid; gap: 2rem; }
 .heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: 1.25rem; }
 .notice { background: #33262a; border: 1px solid #6b3c3c; border-radius: 10px; padding: 1rem; display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.notice.reminder { background: var(--surface); border-color: var(--line); padding: .7rem 1rem; }
+.notice.reminder p { margin: 0; flex: 1 1 15rem; }
 .empty { padding: 3rem 0; display: grid; gap: 1rem; justify-items: start; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
@@ -333,7 +336,7 @@ cg-board square.check { background: radial-gradient(#ee3d30 0, rgb(238 61 48 / .
 .score { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .score th, .score td { padding: .3rem 0; text-align: center; font-weight: 600; border-bottom: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; }
 .score th:first-child { width: 46%; text-align: left; font-weight: 500; }
-.score thead th { font-size: .85rem; color: var(--muted); }
+.score thead th { font-size: .78rem; color: var(--muted); } .score thead th:not(:first-child) { padding-inline: .1rem; overflow-wrap: anywhere; vertical-align: bottom; }
 .score .accuracy td { font-size: 1.35rem; font-weight: 700; }
 
 /* Puzzels en instellingen */

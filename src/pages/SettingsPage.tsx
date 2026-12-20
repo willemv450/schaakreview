@@ -1,8 +1,8 @@
 import { useState } from 'react'
+import { backupMessage, saveBackup } from '../lib/backup'
 import { t, tr, type Lang, type Text } from '../lib/i18n'
 import { play, setSoundEnabled } from '../lib/sound'
-import { isTouch } from '../lib/touch'
-import { BOARD_THEMES, boardTheme, exportBackup, importBackup, parseBackup, type Settings } from '../lib/store'
+import { BOARD_THEMES, boardTheme, importBackup, parseBackup, type Settings } from '../lib/store'
 
 const DEPTHS: [Settings['depth'], Text, Text][] = [
   ['snel', ['Fast', 'Snel'], ['Good for bullet and blitz.', 'Goed voor bullet en blitz.']],
@@ -16,22 +16,7 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
   const [name, setName] = useState(settings.username)
   const [message, setMessage] = useState('')
 
-  async function download() {
-    const file = new File([await exportBackup()], `chess-review-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' })
-    // Vanaf het iPhone-beginscherm werkt downloaden niet betrouwbaar, het deelmenu wel.
-    if (isTouch() && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] })
-        return setMessage(t('Backup shared. Check that it is in Files.', 'Back-up gedeeld. Controleer of hij in Bestanden staat.'))
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return setMessage(t('Backup not saved.', 'Back-up niet bewaard.'))
-      }
-    }
-    const url = URL.createObjectURL(file)
-    Object.assign(document.createElement('a'), { href: url, download: file.name }).click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    setMessage(t('Backup downloaded.', 'Back-up gedownload.'))
-  }
+  const download = () => saveBackup().then((how) => setMessage(backupMessage(how)), (e: Error) => setMessage(e.message))
   async function restore(file?: File) {
     if (!file) return
     try {

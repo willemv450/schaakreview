@@ -5,7 +5,8 @@ import { t, tr } from '../lib/i18n'
 import { LESSONS, nextLesson, type LessonStates } from '../lib/lessons'
 import { mistakePuzzles, takePuzzle, type Puzzle } from '../lib/puzzles'
 import { lessonProgress, mainTimeClass, nextOpening, ratingSeries, type RatingPoint } from '../lib/stats'
-import { getDaily, getDue, getLessons, getProgress, getStats, getSummaries, getTrainingProgress, type MistakeProgress, type Progress, type PuzzleStats, type Settings, type Summary } from '../lib/store'
+import { backupAge, backupMessage, needsBackup, saveBackup } from '../lib/backup'
+import { getBackupAt, getDaily, getDue, getLessons, getProgress, getStats, getSummaries, getTrainingProgress, type MistakeProgress, type Progress, type PuzzleStats, type Settings, type Summary } from '../lib/store'
 import { Icon, type IconName } from '../components/Icon'
 import { MiniBoard } from '../components/MiniBoard'
 import { useGames } from '../components/useGames'
@@ -14,7 +15,7 @@ import { openingHref } from '../lib/routes'
 
 const DAY = 86_400_000
 
-interface Saved { summaries: Record<string, Summary>; stats: PuzzleStats; mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates; session?: Session; days: Days; due: number }
+interface Saved { summaries: Record<string, Summary>; stats: PuzzleStats; mistakes: MistakeProgress; openings: Progress; endgames: Progress; lessons: LessonStates; session?: Session; days: Days; due: number; backupAt?: number }
 
 export function HomePage({ settings }: { settings: Settings }) {
   const { username } = settings
@@ -22,8 +23,8 @@ export function HomePage({ settings }: { settings: Settings }) {
   const [saved, setSaved] = useState<Saved | null>(null)
 
   useEffect(() => {
-    Promise.all([getSummaries(), getStats(), getProgress(), getTrainingProgress(), getLessons(), getDaily(), getDue(settings.side)])
-      .then(([summaries, stats, mistakes, training, lessons, daily, due]) => setSaved({ summaries, stats, mistakes, ...training, lessons, ...daily, due: due.length }))
+    Promise.all([getSummaries(), getStats(), getProgress(), getTrainingProgress(), getLessons(), getDaily(), getDue(settings.side), getBackupAt()])
+      .then(([summaries, stats, mistakes, training, lessons, daily, due, backupAt]) => setSaved({ summaries, stats, mistakes, ...training, lessons, ...daily, due: due.length, backupAt }))
   }, [settings.side])
 
   return (
@@ -32,6 +33,7 @@ export function HomePage({ settings }: { settings: Settings }) {
         <h1>{username ? t('Welcome back', 'Welkom terug') : t('Welcome to Chess Review', 'Welkom bij Chess Review')}</h1>
         {username && <p className="muted">{username}</p>}
       </div>
+      {saved && <BackupReminder at={saved.backupAt} reviews={Object.keys(saved.summaries).length} />}
       <div className="home-grid">
         <TodayCard saved={saved} />
         <GamesCard username={username} games={games} syncing={syncing} error={error} retry={retry} summaries={saved?.summaries} />
@@ -39,6 +41,31 @@ export function HomePage({ settings }: { settings: Settings }) {
         <LessonCard settings={settings} saved={saved} />
         <InsightsCard username={username} games={games} syncing={syncing} />
       </div>
+    </div>
+  )
+}
+
+/** Is je laatste back-up te oud, dan kun je er hier meteen een maken. */
+function BackupReminder({ at, reviews }: { at?: number; reviews: number }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [done, setDone] = useState(false)
+  if (!needsBackup(at, reviews)) return null
+  async function download() {
+    setBusy(true)
+    try {
+      const how = await saveBackup()
+      setDone(how !== 'cancelled')
+      setMessage(backupMessage(how))
+    } catch (e) { setMessage((e as Error).message) }
+    setBusy(false)
+  }
+  return (
+    <div className="notice reminder">
+      <p role="status">{message || (at == null
+        ? t('Your reviews and progress are stored only in this browser. Download a backup, so you don’t lose them.', 'Je reviews en voortgang staan alleen in deze browser. Download een back-up, dan raak je ze niet kwijt.')
+        : t(`Your last backup is ${backupAge(at)} days old.`, `Je laatste back-up is ${backupAge(at)} dagen oud.`))}</p>
+      {!done && <button disabled={busy} onClick={download}>{t('Download backup', 'Back-up downloaden')}</button>}
     </div>
   )
 }
@@ -220,11 +247,15 @@ export function Sparkline({ points, label }: { points: RatingPoint[]; label: str
   const ratings = points.map((p) => p.rating)
   const lo = Math.min(...ratings), hi = Math.max(...ratings)
   const y = (r: number) => 36 - ((r - lo) / (hi - lo || 1)) * 32
+  const day = dayFormat()
   const line = points.map((p, i) => `${(i / (points.length - 1)) * 100},${y(p.rating).toFixed(1)}`).join(' ')
   return (
-    <div className="spark" role="img" aria-label={label}>
-      <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden><polyline points={line} /></svg>
-      <span className="muted">{hi}</span><span className="muted">{lo}</span>
+    <div>
+      <div className="spark" role="img" aria-label={label}>
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden><polyline points={line} /></svg>
+        <span className="muted">{hi}</span><span className="muted">{lo}</span>
+      </div>
+      <div className="spark-dates muted"><span>{day.format(points[0].time)}</span><span>{day.format(points.at(-1)!.time)}</span></div>
     </div>
   )
 }
