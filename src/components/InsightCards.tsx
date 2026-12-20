@@ -7,6 +7,8 @@ import { SKILL_GAMES, type Positions, type Skill, type SkillKey } from '../lib/f
 import { locale, t, tr, type Text } from '../lib/i18n'
 import { verdict, type Tally } from '../lib/insights'
 import { getBatch, saveBatch, type Batch, type Summary } from '../lib/store'
+import { themeName } from '../lib/puzzles'
+import { FEW_PUZZLES, type ThemeRow } from '../lib/stats'
 import { isTouch } from '../lib/touch'
 
 export const games = (n: number) => (n === 1 ? t('1 game', '1 partij') : t(`${n} games`, `${n} partijen`))
@@ -109,6 +111,25 @@ export function SkillsCard({ list }: { list: Skill[] }) {
           </li>
         )
       })}</ul>
+    </Card>
+  )
+}
+
+/* ---------- Puzzelthema's ---------- */
+
+export function ThemesCard({ rows }: { rows: ThemeRow[] }) {
+  const title = t('Puzzles by theme', 'Puzzels per thema')
+  if (!rows.length) return <Card title={title}><div className="home-empty"><p>{t('Solve a few puzzles at your level to see here which ideas you find easily.', 'Los een paar puzzels op jouw niveau op, dan zie je hier welke ideeën je makkelijk vindt.')}</p><a className="button" href="#/puzzles/level">{t('Puzzles at your level', 'Puzzels op jouw niveau')}</a></div></Card>
+  return (
+    <Card title={title} note={t('The share you solved without a mistake, over your last 20 puzzles per theme. Weakest first. Your own mistakes and Puzzle Rush are not included.', 'Het deel dat je zonder fout oploste, over je laatste 20 puzzels per thema. Zwakste eerst. Je eigen fouten en Puzzle Rush tellen niet mee.')}>
+      <ul className="theme-rows">{rows.map((r) => (
+        <li key={r.theme}>
+          <a href={`#/lessons/puzzles/${r.theme}`} title={t('Practise this theme', 'Oefen dit thema')}>{tr(themeName(r.theme))}</a>
+          <span className="meter"><i style={{ width: `${r.percent}%` }} /></span>
+          <b>{r.percent}%</b>
+          <span className="muted">{r.solved} {t('of', 'van')} {r.played}{r.played < FEW_PUZZLES && t(', few puzzles', ', weinig puzzels')}</span>
+        </li>
+      ))}</ul>
     </Card>
   )
 }

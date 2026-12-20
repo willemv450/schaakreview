@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Chess } from 'chess.js'
 import type { PositionEval } from '../lib/analysis'
 import { judge, type Puzzle, type Verdict } from '../lib/puzzles'
-import { compareMistake, engineNote, evalText, goodReason, solutionSteps, wrongReason, type Shape, type Step } from '../lib/coach'
+import { compareMistake, engineNote, evalText, goodReason, keyReason, solutionSteps, wrongReason, type Shape, type Step } from '../lib/coach'
 import { browseTo, canMove, keyTarget } from '../lib/browse'
 import { evaluateMany } from '../lib/engine'
 import { prettySan } from '../lib/explain'
@@ -21,7 +21,8 @@ interface Props { puzzle: Puzzle; onResult: (solved: boolean) => void; onNext: (
 interface Spot { fen: string; last?: string }
 /** Uitleg bij een goede zet. `at` is de stelling waar de pijlen bij horen. */
 interface Good { idea: string | null; text: string; note?: string; marks: Shape[]; at: number; moment: Moment }
-interface Wrong { spot: Spot; text: string; marks: Shape[]; moment: Moment }
+/** `spots`: je eigen zet, en daarna wat je tegenstander speelt. */
+interface Wrong { spots: Spot[]; text: string; marks: Shape[]; moment: Moment }
 interface Compared { label: string; text: string; note?: string; marks: Shape[] }
 type Final = { kind: 'steps'; steps: Step[] } | { kind: 'compare'; better?: Compared; played?: Compared; error?: string }
 interface Speech { mood: Mood; title?: string; tag?: string | null; text?: string; note?: string; says?: string | null; tone?: Tone; marks: Shape[] }
@@ -70,7 +71,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
   // Na de oplossing blader je door de oplossing zelf, zodat elke stap bij een stelling hoort.
   const solutionSpots = useMemo(() => (final?.kind === 'steps'
     ? [...history.slice(0, offset + 1), ...final.steps.map((s) => ({ fen: applyUci(s.fen, s.uci).after, last: s.uci }))] : null), [final, history, offset])
-  const spots = phase === 'done' && solutionSpots ? solutionSpots : wrong ? [...history, wrong.spot] : history
+  const spots = phase === 'done' && solutionSpots ? solutionSpots : wrong ? [...history, ...wrong.spots] : history
   const live = view === null
   const at = view ?? spots.length - 1
   const shown = spots[at]
@@ -135,12 +136,12 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
       report(false)
       setTries((n) => n + 1)
       setMessage(uci === puzzle.mistake?.played ? t('That is what you played in the game too.', 'Dat speelde je in de partij ook.') : t('That is not the best move.', 'Dat is niet de beste zet.'))
-      setWrong({ spot: { fen: after, last: uci }, text: loading(), marks: [], moment: 'wrong' })
+      setWrong({ spots: [{ fen: after, last: uci }], text: loading(), marks: [], moment: 'wrong' })
       setPhase('wrong')
       later([fen, after], ([before, afterEval]) => {
         const r = wrongReason(fen, uci, afterEval, before)
         if (r.reply) playMove(sanOf(after, r.reply.uci))
-        setWrong({ spot: r.reply ? { fen: r.reply.fen, last: r.reply.uci } : { fen: after, last: uci }, text: r.text, marks: r.marks ?? [],
+        setWrong({ spots: [{ fen: after, last: uci }, ...(r.reply ? [{ fen: r.reply.fen, last: r.reply.uci }] : [])], text: r.text, marks: r.marks ?? [],
           moment: r.queen ? 'queenLost' : r.mate ? 'blunder' : 'wrong' })
       }, () => setWrong((w) => w && { ...w, text: failed() }))
       return
@@ -189,12 +190,13 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     }
     const steps = solutionSteps(puzzle.fen, puzzle.solution)
     setFinal({ kind: 'steps', steps })
-    const missing = steps.filter((s) => s.mine && !s.text)
+    // De eerste zet moet altijd zeggen waarom hij goed is, ook als het alleen een schaakje is.
+    const missing = steps.filter((s, i) => s.mine && (!s.text || (i === 0 && !s.proven)))
     if (!missing.length) return
     const afters = missing.map((s) => applyUci(s.fen, s.uci).after)
     later(afters, (evals) => setFinal({ kind: 'steps', steps: steps.map((s) => {
       const i = missing.indexOf(s)
-      return i < 0 ? s : { ...s, text: engineNote(afters[i], evals[i], side) }
+      return i < 0 ? s : { ...s, [s.text ? 'note' : 'text']: engineNote(afters[i], evals[i], side) }
     }) }), () => setFinal({ kind: 'steps', steps: steps.map((s) => (s.mine && !s.text ? { ...s, text: failed() } : s)) }))
   }
 
@@ -240,15 +242,16 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     if (phase === 'done') {
       if (onStep) {
         const s = steps![stepAt]
-        return { mood: s.mine ? 'happy' : 'thinking', title: s.label, tag: s.mine ? ideaName(s.kind, s.mateIn) : null, text: s.text ?? loading(), marks: s.marks }
+        return { mood: s.mine ? 'happy' : 'thinking', title: s.label, tag: s.mine ? ideaName(s.kind, s.mateIn) : null, text: s.text ?? loading(), note: s.note, marks: s.marks }
       }
       if (compared) return { mood: focus === 'better' ? 'happy' : 'disappointed', title: `${focus === 'better' ? t('Better', 'Beter') : t('In the game', 'In de partij')}: ${compared.label}`, text: compared.text, note: compared.note, marks: compared.marks }
       if (!live) return { mood: 'thinking', title: t('The starting position', 'De beginstelling'), text: t('Use the arrows or tap a step to see each move explained.', 'Gebruik de pijltjes of tik op een stap voor de uitleg per zet.'), marks: [] }
       const tag = puzzleIdea(puzzle.themes) ?? good?.idea ?? null
-      const text = good?.text || (puzzle.mistake ? t('Tap the better move or your own move below to see it on the board.', 'Tik hieronder op de betere zet of op je eigen zet om hem op het bord te zien.')
-        : t('Tap a step below to see each move explained.', 'Tik hieronder op een stap voor de uitleg per zet.'))
+      // Altijd waarom de oplossing werkt, ook als je hem liet zien.
+      const why = final?.kind === 'compare' ? final.better && `${prettySan(sanOf(puzzle.fen, puzzle.solution[0]))}: ${final.better.text}` : keyReason(steps ?? [])
+      const text = why ?? (final?.kind === 'compare' && final.error ? undefined : loading())
       const mood = clean ? MOOD[good?.moment === 'mate' ? 'mate' : 'solved'] : revealed ? 'disappointed' : 'happy'
-      return { mood, title: message, tag, text, note: good?.note, tone: clean ? 'ok' : '',
+      return { mood, title: message, tag, text, note: good?.note ?? (final?.kind === 'compare' ? final.better?.note : steps?.[0]?.note), tone: clean ? 'ok' : '',
         says: clean ? saying(good?.moment === 'mate' ? 'mate' : 'solved', puzzle.id) : null, marks: good && at === good.at ? good.marks : [] }
     }
     if (!live) return { mood: 'thinking', title: t('You are looking at an earlier position.', 'Je bekijkt een eerdere stelling.'), text: t('Go forward to continue.', 'Ga vooruit om verder te spelen.'), marks: [] }

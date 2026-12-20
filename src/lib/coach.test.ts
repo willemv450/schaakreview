@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PositionEval } from './analysis'
-import { balance, compareMistake, evalText, goodReason, pieces, replyReason, solutionSteps, wrongReason } from './coach'
+import { balance, compareMistake, evalText, goodReason, keyReason, pieces, replyReason, solutionSteps, wrongReason } from './coach'
 import { setLang } from './i18n'
 import { applyUci } from './review'
 
@@ -119,5 +119,27 @@ describe('oordeel als tekst', () => {
     expect(evalText({ kind: 'cp', value: -120 }, 'b')).toBe('+1.2')
     expect(evalText({ kind: 'mate', value: -3 }, 'b')).toBe('you mate in 3')
     expect(evalText({ kind: 'cp', value: 0 }, 'w')).toBe('0.0')
+  })
+})
+
+describe('waarom de oplossing werkt', () => {
+  it('weet of de uitleg al zegt wat het oplevert; zo niet, dan hoort het oordeel van Stockfish erbij', () => {
+    // Alleen een schaakje: dat zegt nog niet waarom het goed is.
+    expect(solutionSteps('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', ['a1a8'])[0].proven).toBe(false)
+    // Deze ruil wint maar een pion; dat staat niet in de tekst.
+    expect(solutionSteps('8/8/1p6/k7/P7/1KR4r/8/8 b - - 27 64', ['h3c3', 'b3c3', 'a5a4', 'c3b2', 'a4b4'])[0].proven).toBe(false)
+    expect(solutionSteps('r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1', ['b5c7', 'e8d7', 'c7a8'])[0].proven).toBe(true)
+    expect(solutionSteps('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', ['a1a8'])[0].proven).toBe(true)
+  })
+  it('legt de eerste zet uit met wat het oplevert, ook als de oplossing langer is', () => {
+    const steps = solutionSteps('r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1', ['b5c7', 'e8d7', 'c7a8'])
+    expect(keyReason(steps)).toBe('♞︎c7+: Check, and the knight also attacks the rook on a8. In the end you win a rook.')
+    setLang('nl')
+    expect(keyReason(solutionSteps('r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1', ['b5c7', 'e8d7', 'c7a8']))).toMatch(/^♞︎c7\+: Schaak, .* Uiteindelijk win je een toren\.$/)
+  })
+  it('noemt bij één zet de zet niet nog eens, en wacht op Stockfish als er geen duidelijke reden is', () => {
+    expect(keyReason(solutionSteps('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', ['a1a8']))).toBe('Checkmate!')
+    expect(keyReason(solutionSteps('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', ['e2e4']))).toBeNull()
+    expect(keyReason([])).toBeNull()
   })
 })

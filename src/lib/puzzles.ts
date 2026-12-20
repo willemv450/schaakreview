@@ -89,17 +89,19 @@ export function pickPuzzle(library: LibraryPuzzle[], theme: string, side: Settin
 
 let library: Promise<LibraryPuzzle[]> | null = null
 
-/** Met `id` krijg je die ene puzzel, bijvoorbeeld de puzzel die op de startpagina stond. */
-export async function takePuzzle(theme: string, side: Settings['side'], stats: PuzzleStats, id?: string): Promise<Puzzle> {
-  library ??= fetch(`${import.meta.env.BASE_URL}puzzles.csv`).then(async (r) => {
+/** Alle puzzels. Mislukt het laden, dan mag je het opnieuw proberen. */
+export function loadLibrary(): Promise<LibraryPuzzle[]> {
+  return library ??= fetch(`${import.meta.env.BASE_URL}puzzles.csv`).then(async (r) => {
     if (!r.ok) throw new Error(t('The puzzles could not be loaded.', 'De puzzels konden niet worden geladen.'))
     return parseLibrary(await r.text())
-  })
-  try {
-    const all = await library
-    const wanted = id ? all.find((p) => p.id === id) : undefined
-    return wanted ? toPuzzle(wanted) : pickPuzzle(all, theme, side, stats)
-  } catch (e) { library = null; throw e }
+  }).catch((e) => { library = null; throw e })
+}
+
+/** Met `id` krijg je die ene puzzel, bijvoorbeeld de puzzel die op de startpagina stond. */
+export async function takePuzzle(theme: string, side: Settings['side'], stats: PuzzleStats, id?: string): Promise<Puzzle> {
+  const all = await loadLibrary()
+  const wanted = id ? all.find((p) => p.id === id) : undefined
+  return wanted ? toPuzzle(wanted) : pickPuzzle(all, theme, side, stats)
 }
 
 export function applyResult(s: PuzzleStats, p: { id: string; rating?: number }, solved: boolean): PuzzleStats {

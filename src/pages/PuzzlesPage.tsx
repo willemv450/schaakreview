@@ -3,21 +3,23 @@ import { cachedGames } from '../lib/chesscom'
 import { t, tr } from '../lib/i18n'
 import { mistakePuzzles, THEMES, type Puzzle } from '../lib/puzzles'
 import { getProgress, getSummaries, recordMistake, type Settings } from '../lib/store'
+import { PuzzleRush } from '../components/PuzzleRush'
 import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { SideSwitch } from '../components/SideSwitch'
 import { PuzzleSolver } from '../components/PuzzleSolver'
 
-export function PuzzlesPage({ tab, onlyGame, first, settings, onChange }: { tab: 'mistakes' | 'level'; onlyGame?: string; first?: string; settings: Settings; onChange: (s: Settings) => void }) {
+export function PuzzlesPage({ tab, onlyGame, first, settings, onChange }: { tab: 'mistakes' | 'level' | 'rush'; onlyGame?: string; first?: string; settings: Settings; onChange: (s: Settings) => void }) {
   return (
     <div className="page wide">
       <div className="heading">
-        <h1>{tab === 'mistakes' ? t('My mistakes', 'Mijn fouten') : t('Puzzles at your level', 'Puzzels op jouw niveau')}</h1>
-        <nav className="tabs" aria-label={t('Kind of puzzles', 'Soort puzzels')}>
+        <h1>{tab === 'mistakes' ? t('My mistakes', 'Mijn fouten') : tab === 'rush' ? t('Puzzle Rush', 'Puzzle Rush') : t('Puzzles at your level', 'Puzzels op jouw niveau')}</h1>
+        <nav className="tabs puzzle-tabs" aria-label={t('Kind of puzzles', 'Soort puzzels')}>
           <a href="#/puzzles/mistakes" aria-current={tab === 'mistakes' ? 'page' : undefined}>{t('My mistakes', 'Mijn fouten')}</a>
           <a href="#/puzzles/level" aria-current={tab === 'level' ? 'page' : undefined}>{t('At your level', 'Op jouw niveau')}</a>
+          <a href="#/puzzles/rush" aria-current={tab === 'rush' ? 'page' : undefined}>{t('Puzzle Rush', 'Puzzle Rush')}</a>
         </nav>
       </div>
-      {tab === 'mistakes' ? <Mistakes onlyGame={onlyGame} username={settings.username} /> : <Training first={first} settings={settings} onChange={onChange} />}
+      {tab === 'mistakes' ? <Mistakes onlyGame={onlyGame} username={settings.username} /> : tab === 'rush' ? <PuzzleRush /> : <Training first={first} settings={settings} onChange={onChange} />}
     </div>
   )
 }

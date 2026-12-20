@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type PointerEvent } from 'react'
 import type { Color } from '../lib/analysis'
 import { dayFormat, speedName } from '../lib/chesscom'
+import type { ThemeStats } from '../lib/daily'
 import type { GameFacts } from '../lib/facts'
 import { t, tr, type Text } from '../lib/i18n'
 import { insights, MIN_GAMES, periodStart, ratedTimeClasses, verdict, type LossReason, type OpeningRow, type Pattern, type Period, type Strength, type Tally } from '../lib/insights'
 import { OPENINGS } from '../lib/openings'
-import { mainTimeClass, ratingSeries, type RatingPoint } from '../lib/stats'
-import { getSummaries, loadFacts, type Settings, type Summary } from '../lib/store'
-import { BatchCard, Card, ClockCard, decimal, games, pawns, PositionsCard, ResultBar, ResultNumbers, SkillsCard, Tag, TallyRow } from '../components/InsightCards'
+import { mainTimeClass, ratingSeries, themeRows, type RatingPoint } from '../lib/stats'
+import { getSummaries, getThemes, loadFacts, type Settings, type Summary } from '../lib/store'
+import { BatchCard, Card, ClockCard, decimal, games, pawns, PositionsCard, ResultBar, ResultNumbers, SkillsCard, Tag, TallyRow, ThemesCard } from '../components/InsightCards'
 import { useGames } from '../components/useGames'
 import { openingHref } from '../lib/routes'
 
@@ -19,9 +20,9 @@ const LOSS: Record<LossReason, Text> = { checkmated: ['Checkmated', 'Schaakmat']
 
 export function InsightsPage({ settings: { username } }: { settings: Settings }) {
   const { games: list, syncing, error, retry } = useGames(username)
-  const [saved, setSaved] = useState<{ summaries: Record<string, Summary>; facts: Record<string, GameFacts> } | null>(null)
+  const [saved, setSaved] = useState<{ summaries: Record<string, Summary>; facts: Record<string, GameFacts>; themes: ThemeStats } | null>(null)
   const [tempo, setTempo] = useState('')
-  const load = useCallback(async () => { const summaries = await getSummaries(); setSaved({ summaries, facts: await loadFacts(summaries) }) }, [])
+  const load = useCallback(async () => { const summaries = await getSummaries(); setSaved({ summaries, facts: await loadFacts(summaries), themes: await getThemes() }) }, [])
   useEffect(() => { load() }, [load])
   const shown = useMemo(() => (list ?? []).filter((g) => !tempo || g.timeClass === tempo), [list, tempo])
   const data = useMemo(() => (saved ? insights(shown, saved.summaries, username, saved.facts) : null), [shown, saved, username])
@@ -72,6 +73,7 @@ export function InsightsPage({ settings: { username } }: { settings: Settings })
         {(['w', 'b'] as Color[]).map((c) => <OpeningCard key={c} color={c} played={data.openings[c]} lines={data.lines[c]} overall={data.overall} />)}
         <ReviewCard r={data.reviewed} />
         <PositionsCard p={data.positions} username={username} />
+        {saved && <ThemesCard rows={themeRows(saved.themes)} />}
       </div>
       </>}
     </div>

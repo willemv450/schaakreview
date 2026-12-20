@@ -27,7 +27,7 @@ interface Item { key: string; href: string; icon: IconName; text: Text; sub?: [h
 const MENU: Item[] = [
   { key: 'home', href: '#/', icon: 'home', text: ['Home', 'Start'] },
   { key: 'games', href: '#/games', icon: 'games', text: ['Games', 'Partijen'] },
-  { key: 'puzzles', href: '#/puzzles/mistakes', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzles/mistakes', ['My mistakes', 'Mijn fouten'], 'mistakes'], ['#/puzzles/level', ['At your level', 'Op jouw niveau'], 'level']] },
+  { key: 'puzzles', href: '#/puzzles/mistakes', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzles/mistakes', ['My mistakes', 'Mijn fouten'], 'mistakes'], ['#/puzzles/level', ['At your level', 'Op jouw niveau'], 'level'], ['#/puzzles/rush', ['Puzzle Rush', 'Puzzle Rush'], 'tempo']] },
   { key: 'training', href: '#/lessons', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/today', ['Today', 'Vandaag'], 'today'], ['#/lessons', ['Lessons', 'Lessen'], 'lessons'], ['#/training/middlegame', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/endgame', ['Endgame', 'Eindspel'], 'endgame']] },
   { key: 'insights', href: '#/insights', icon: 'insights', text: ['Insights', 'Inzichten'] },
 ]
@@ -85,7 +85,7 @@ export function App() {
       </aside>
       <main>
         {page === 'game' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
-          : page === 'puzzles' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'level' ? 'level' : 'mistakes'} onlyGame={a === 'mistakes' ? b : undefined} first={a === 'level' ? b : undefined} settings={settings} onChange={change} />
+          : page === 'puzzles' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'level' || a === 'rush' ? a : 'mistakes'} onlyGame={a === 'mistakes' ? b : undefined} first={a === 'level' ? b : undefined} settings={settings} onChange={change} />
           : page === 'lessons' ? <LessonsPage category={a} item={b} settings={settings} />
           : page === 'training' && a === 'today' ? <DailyPage key={b ?? day} part={b} settings={settings} />
           : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />

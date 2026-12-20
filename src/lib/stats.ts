@@ -1,7 +1,9 @@
 import type { Color } from './analysis'
 import { sides, type Game } from './chesscom'
 import { ENDGAMES } from './endgames'
+import type { ThemeStats } from './daily'
 import { OPENINGS } from './openings'
+import { TRAINABLE } from './puzzles'
 import type { Progress, Settings } from './store'
 
 const DAY = 86_400_000
@@ -25,6 +27,14 @@ export function mainTimeClass(games: Game[], now = Date.now()): string | null {
   }
   return count(games.filter((g) => g.endTime >= now - 90 * DAY)) ?? count(games)
 }
+
+export interface ThemeRow { theme: string; played: number; solved: number; percent: number }
+/** Onder dit aantal puzzels zegt een percentage nog weinig. */
+export const FEW_PUZZLES = 5
+/** Je score per puzzelthema over de laatste 20 puzzels, zwakste eerst. Thema's met weinig puzzels staan achteraan. */
+export const themeRows = (stats: ThemeStats): ThemeRow[] => Object.entries(stats).filter(([theme, r]) => TRAINABLE.includes(theme) && r)
+  .map(([theme, r]) => { const solved = [...r].filter((x) => x === '1').length; return { theme, played: r.length, solved, percent: Math.round((solved / r.length) * 100) } })
+  .sort((a, b) => +(a.played < FEW_PUZZLES) - +(b.played < FEW_PUZZLES) || a.percent - b.percent || b.played - a.played)
 
 /** Hoeveel varianten en eindspelen je al eens foutloos deed. */
 export function lessonProgress(openings: Progress, endgames: Progress) {

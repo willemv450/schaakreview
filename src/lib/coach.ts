@@ -260,7 +260,9 @@ export function moveLabel(fen: string, uci: string): string {
   return `${full}${turn === 'w' ? '.' : '…'} ${prettySan(applyUci(fen, uci).san)}`
 }
 
-export interface Step { label: string; mine: boolean; text: string | null; fen: string; uci: string; marks: Shape[]; kind?: Reason['kind']; mateIn?: number }
+export interface Step { label: string; mine: boolean; text: string | null; fen: string; uci: string; marks: Shape[]; kind?: Reason['kind']; mateIn?: number
+  /** Zegt de uitleg al wat de zet oplevert? Zo niet, dan hoort het oordeel van Stockfish erbij (`note`). */
+  proven?: boolean; note?: string }
 
 /** De hele oplossing met uitleg per zet. Zonder duidelijke reden blijft `text` leeg: dan vult Stockfish het aan. */
 export function solutionSteps(fen: string, solution: string[]): Step[] {
@@ -270,8 +272,15 @@ export function solutionSteps(fen: string, solution: string[]): Step[] {
     const uci = solution[i]
     if (i % 2) return { label: moveLabel(before, uci), mine: false, text: replyReason(before, uci, moves[i - 1]), fen: before, uci, marks: [{ from: m.from, to: m.to, color: 'red' }] }
     const r = goodReason(before, solution.slice(i))
-    return { label: moveLabel(before, uci), mine: true, text: [r.what, r.outcome].filter(Boolean).join(' ') || null, fen: before, uci, marks: r.marks ?? [], kind: r.kind, mateIn: r.mateIn }
+    return { label: moveLabel(before, uci), mine: true, text: [r.what, r.outcome].filter(Boolean).join(' ') || null, fen: before, uci, marks: r.marks ?? [], kind: r.kind, mateIn: r.mateIn, proven: !!r.outcome || (i === solution.length - 1 && balance(before, [uci]).value >= 1) }
   })
+}
+
+/** Waarom de oplossing werkt: wat de eerste zet doet en wat het oplevert. Null zolang er geen uitleg is. */
+export function keyReason(steps: Step[]): string | null {
+  const first = steps[0]
+  if (!first?.text) return null
+  return steps.length > 1 ? `${prettySan(applyUci(first.fen, first.uci).san)}: ${first.text}` : first.text
 }
 
 /** Zonder tactische reden: het oordeel van Stockfish en de beste variant. */

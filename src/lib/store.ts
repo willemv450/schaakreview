@@ -5,6 +5,7 @@ import { factsOf, type GameFacts } from './facts'
 import { t, type Lang, type Text } from './i18n'
 import type { LessonState, LessonStates } from './lessons/types'
 import type { GameReview } from './review'
+import { mergeRush, type RushMode, type RushRecords } from './rush'
 
 /** Alles staat in IndexedDB van deze browser. */
 export interface Mistake { ply: number; color: Color; fen: string; played: string; best: string; label: Label; loss: number }
@@ -103,6 +104,10 @@ async function countToday(key: string, at: number) {
 export const getThemes = async () => (await get<ThemeStats>('themeStats')) ?? {}
 export const recordThemes = (themes: string[], solved: boolean) => update<ThemeStats>('themeStats', (old = {}) => addResult(old, themes, solved))
 
+/** Het record van Puzzle Rush en Survival. Alleen een hogere score vervangt het. */
+export const getRush = async () => (await get<RushRecords>('puzzleRush')) ?? {}
+export const recordRush = (mode: RushMode, best: number, at: number) => update<RushRecords>('puzzleRush', (old) => mergeRush(old, { [mode]: { best, at } }))
+
 export const getDaily = async () => ({ session: await get<Session>('trainingSession'), days: (await get<Days>('trainingDays')) ?? {} })
 export const saveSession = (s: Session) => set('trainingSession', s)
 /** Werkt de training bij. Is hij hiermee af, dan telt vandaag mee voor je reeks. */
@@ -113,7 +118,7 @@ export async function updateSession(change: (s: Session) => Session, now = new D
   return after
 }
 
-const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt)$/
+const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt|puzzleRush)$/
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
 const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts', 'trainingDays', 'practicedAt']
 
@@ -141,6 +146,7 @@ export async function importBackup(text: string): Promise<number> {
   for (const [key, value] of Object.entries(data))
     // Een oudere training uit de back-up mag die van vandaag niet wissen.
     if (key === 'trainingSession') await update<Session>(key, (old) => (old && old.createdAt > (value as Session).createdAt ? old : value as Session))
+    else if (key === 'puzzleRush') await update<RushRecords>(key, (old) => mergeRush(old, value as RushRecords))
     else await (MERGED.includes(key) ? update(key, (old) => ({ ...(old as object), ...value })) : set(key, value))
   return Object.keys(data).filter((k) => k.startsWith('review:')).length
 }
