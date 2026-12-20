@@ -8,6 +8,7 @@ import type { Color, Label } from '../lib/analysis'
 import { t, tr, type Text } from '../lib/i18n'
 import type { Shape } from '../lib/coach'
 import { LABEL_INFO } from './labels'
+import { Piece } from './Piece'
 
 interface Props {
   fen: string
@@ -25,8 +26,16 @@ interface Props {
 }
 
 const split = (uci?: string) => (uci ? ([uci.slice(0, 2), uci.slice(2, 4)] as Key[]) : undefined)
-const GLYPH: Partial<Record<PieceSymbol, string>> = { q: '♛', r: '♜', b: '♝', n: '♞' }
-const NAME: Partial<Record<PieceSymbol, Text>> = { q: ['Queen', 'Dame'], r: ['Rook', 'Toren'], b: ['Bishop', 'Loper'], n: ['Knight', 'Paard'] }
+const PROMOTIONS: [PieceSymbol, Text][] = [['q', ['Queen', 'Dame']], ['r', ['Rook', 'Toren']], ['b', ['Bishop', 'Loper']], ['n', ['Knight', 'Paard']]]
+
+/** Kies een stuk als je pion de overkant haalt. */
+export function Promotion({ color, onPick }: { color: Color; onPick: (piece: PieceSymbol) => void }) {
+  return (
+    <div className="promotion" role="dialog" aria-label={t('Choose a piece', 'Kies een stuk')}>
+      {PROMOTIONS.map(([p, name]) => <button key={p} className="cg-wrap" autoFocus={p === 'q'} aria-label={tr(name)} onClick={() => onPick(p)}><Piece color={color} type={p} /></button>)}
+    </div>
+  )
+}
 
 export function Board({ fen, orientation, lastMove, arrow, hint, badge, shapes: marks = [], onMove, revision }: Props) {
   const host = useRef<HTMLDivElement>(null)
@@ -84,13 +93,7 @@ export function Board({ fen, orientation, lastMove, arrow, hint, badge, shapes: 
   return (
     <div className="board">
       <div ref={host} className="cg-host" />
-      {promotion && (
-        <div className="promotion" role="dialog" aria-label={t('Choose a piece', 'Kies een stuk')}>
-          {(['q', 'r', 'b', 'n'] as const).map((p) => (
-            <button key={p} autoFocus={p === 'q'} aria-label={tr(NAME[p]!)} onClick={() => { const u = promotion + p; setPromotion(null); onMove?.(u) }}>{GLYPH[p]}{'︎'}</button>
-          ))}
-        </div>
-      )}
+      {promotion && <Promotion color={fen.split(' ')[1] as Color} onPick={(p) => { setPromotion(null); onMove?.(promotion + p) }} />}
     </div>
   )
 }

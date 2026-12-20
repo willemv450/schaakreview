@@ -2,15 +2,21 @@ import { del, entries, get, set, update } from 'idb-keyval'
 import type { Color, Label } from './analysis'
 import { addResult, alsoDone, complete, dayOf, type Days, type Practiced, type Session, type ThemeStats } from './daily'
 import { factsOf, type GameFacts } from './facts'
-import { t, type Lang } from './i18n'
+import { t, type Lang, type Text } from './i18n'
 import type { LessonState, LessonStates } from './lessons/types'
 import type { GameReview } from './review'
 
 /** Alles staat in IndexedDB van deze browser. */
 export interface Mistake { ply: number; color: Color; fen: string; played: string; best: string; label: Label; loss: number }
 export interface Summary { createdAt: number; accuracy: GameReview['accuracy']; counts: GameReview['counts']; mistakes: Mistake[] }
+/** De kleuren van het bord. De veldkleuren zelf staan in styles.css, bij data-board. */
+export const BOARD_THEMES = [['green', ['Green', 'Groen']], ['brown', ['Brown', 'Bruin']], ['blue', ['Blue', 'Blauw']]] as const satisfies [string, Text][]
+export type BoardTheme = typeof BOARD_THEMES[number][0]
+/** Onbekend, bijvoorbeeld uit een back-up van een andere versie, wordt groen. */
+export const boardTheme = (x: unknown): BoardTheme => BOARD_THEMES.find(([id]) => id === x)?.[0] ?? 'green'
+
 /** `jokes`: of coach Tyrone soms een grap maakt. Uit: alleen de zakelijke uitleg. */
-export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color; language: Lang; jokes: boolean }
+export interface Settings { username: string; depth: 'snel' | 'normaal' | 'diep'; sound: boolean; side: 'both' | Color; language: Lang; jokes: boolean; board: BoardTheme }
 export interface PuzzleStats { rating: number; streak: number; bestStreak: number; solved: number; played: number; seen: string[] }
 export type MistakeProgress = Record<string, { tries: number; solvedAt?: number; lastAt: number }>
 
@@ -21,7 +27,7 @@ export interface Batch { ids: string[]; total: number }
 export type Progress = Record<string, number>
 
 // Een eigen standaardnaam kan in .env.local staan. Dat bestand blijft op deze computer.
-export const DEFAULT_SETTINGS: Settings = { username: import.meta.env.VITE_USERNAME ?? '', depth: 'normaal', sound: true, side: 'both', language: 'en', jokes: true }
+export const DEFAULT_SETTINGS: Settings = { username: import.meta.env.VITE_USERNAME ?? '', depth: 'normaal', sound: true, side: 'both', language: 'en', jokes: true, board: 'green' }
 export const DEFAULT_STATS: PuzzleStats = { rating: 1000, streak: 0, bestStreak: 0, solved: 0, played: 0, seen: [] }
 
 export const getSettings = async () => ({ ...DEFAULT_SETTINGS, ...(await get<Settings>('settings')) })

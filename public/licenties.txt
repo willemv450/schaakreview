@@ -2,6 +2,7 @@ Chess Review (Schaakreview) valt onder de GPL-3.0-or-later. Deze onderdelen zitt
 
 Stockfish 18 lite: GPLv3, zie engine/Copying.txt. Broncode: https://github.com/nmrugg/stockfish.js
 Puzzels: database.lichess.org, CC0.
+Schaakstukken (Cburnett): Colin M.L. Burnett, GPLv2 of later. Bron: https://en.wikipedia.org/wiki/User:Cburnett
 
 ======================================================================
 chess.js

@@ -4,7 +4,7 @@ import { setLang, t, tr, type Text } from './lib/i18n'
 import { setJokes } from './lib/tyrone'
 import { play, setSoundEnabled } from './lib/sound'
 import { dayOf } from './lib/daily'
-import { DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
+import { boardTheme, DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
 import { DailyPage } from './pages/DailyPage'
 import { GamesPage } from './pages/GamesPage'
 import { HomePage } from './pages/HomePage'
@@ -56,7 +56,7 @@ export function App() {
   const here = page === 'lessen' || (page === 'training' && a === 'openingen') ? '#/lessen' : `#/${page}/${a}`
 
   return (
-    <div className="shell">
+    <div className="shell" data-board={boardTheme(settings.board)}>
       <aside className="sidebar">
         <a className="brand" href="#/"><span aria-hidden>♞{'\uFE0E'}</span> Chess Review</a>
         <nav aria-label={t('Main menu', 'Hoofdmenu')}>

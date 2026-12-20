@@ -22,6 +22,7 @@ Elke tekst staat in beide talen naast elkaar: `t('Engels', 'Nederlands')` in de 
 Openingen staan in `src/lib/openings/`: zetten achter elkaar, met uitleg tussen accolades na je eigen zetten, in de vorm `{English | Nederlands}`. `npm test` controleert of alles speelbaar is.
 
 ## Waar zit wat
+- Het bord: `src/components/Board.tsx` (en `MiniBoard.tsx`), met de stukkenset Cburnett uit chessground. De bordkleuren die je bij Settings kiest, staan bovenaan `src/styles.css` bij `data-board`.
 - Home (`#/`): je laatste partijen, de volgende puzzel, je trainingsvoortgang en een kleine ratinggrafiek. De partijenlijst staat op `#/partijen`.
 - Puzzeluitleg: `src/lib/coach.ts` legt goede en foute zetten uit vanuit de stelling en `tactics.ts`; zonder duidelijke reden toont hij het oordeel van Stockfish.
 - Coach Tyrone: zijn gezichten en het wolkje staan in `src/components/Tyrone.tsx`, zijn vaste uitspraken in `src/lib/tyrone.ts` (alleen grapjes, nooit schaakinhoud; uit te zetten bij Settings). Die staan in het groene wolkje, los van de schaakuitleg, en beginnen met een Jamaicaanse uitdrukking. De hintstappen staan in `src/lib/hints.ts`.
@@ -36,7 +37,7 @@ De site draait op GitHub Pages. Elke wijziging op de branch `main` wordt automat
 De naam van je chess.com-account vul je in bij Instellingen. Een standaardnaam voor alleen deze computer kan in `.env.local` met `VITE_USERNAME=`.
 
 ## Licentie
-GPL-3.0-or-later, zie `LICENSE`. Stockfish 18 lite (GPLv3) staat in `public/engine`, met de broncode op https://github.com/nmrugg/stockfish.js. De licenties van de andere onderdelen staan in `public/licenties.txt`.
+GPL-3.0-or-later, zie `LICENSE`. De schaakstukken zijn van Colin M.L. Burnett (Cburnett, GPLv2 of later). Stockfish 18 lite (GPLv3) staat in `public/engine`, met de broncode op https://github.com/nmrugg/stockfish.js. De licenties van de andere onderdelen staan in `public/licenties.txt`.
 
 ## Gebruikt
 Partijen: openbare API van chess.com. Puzzels en eindspeldatabase: Lichess. Engine: Stockfish 18 lite. Bord: chessground.

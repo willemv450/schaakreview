@@ -1,7 +1,5 @@
-import { createElement } from 'react'
 import type { Color } from '../lib/analysis'
-
-const NAME: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
+import { Piece } from './Piece'
 
 /** Een klein, stilstaand bord met dezelfde stukken als het grote bord. */
 export function MiniBoard({ fen, orientation, label }: { fen: string; orientation: Color; label: string }) {
@@ -12,8 +10,7 @@ export function MiniBoard({ fen, orientation, label }: { fen: string; orientatio
     <div className="mini-board cg-wrap" role="img" aria-label={label}>
       {squares.map(({ p, light }, i) => (
         <span key={i} className={light ? 'light' : 'dark'}>
-          {/* chessground kleurt alleen <piece>-elementen. */}
-          {p !== '.' && createElement('piece', { className: `${p === p.toUpperCase() ? 'white' : 'black'} ${NAME[p.toLowerCase()]}` })}
+          {p !== '.' && <Piece color={p === p.toUpperCase() ? 'w' : 'b'} type={p.toLowerCase()} />}
         </span>
       ))}
     </div>

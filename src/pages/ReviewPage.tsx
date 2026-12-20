@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { LABELS, scoreText, whiteWin, type Color } from '../lib/analysis'
 import { cachedGames, clocks, colorOf, openingOf, sides, syncGames, type Game } from '../lib/chesscom'
 import { analyseGame, loadMoves } from '../lib/engine'
@@ -140,7 +140,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
         {bar(view === 'w' ? 'b' : 'w')}
         <div className="board-row">
           <div className={`evalbar ${view}`} role="img" aria-label={score ? `${t('Evaluation', 'Evaluatie')} ${scoreText(score)}` : t('No evaluation yet', 'Nog geen evaluatie')}>
-            <i style={{ height: `${score ? whiteWin(score) : 50}%` }} />{score && <span>{scoreText(score)}</span>}
+            <i style={{ '--white': `${score ? whiteWin(score) : 50}%` } as CSSProperties} />{score && <span>{scoreText(score)}</span>}
           </div>
           <Board fen={last?.after ?? start} orientation={view} lastMove={last && uciOf(last)} shapes={said?.marks}
             badge={current && { square: last.to, label: current.label }} />

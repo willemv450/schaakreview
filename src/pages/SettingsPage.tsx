@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { t, tr, type Lang, type Text } from '../lib/i18n'
 import { play, setSoundEnabled } from '../lib/sound'
 import { isTouch } from '../lib/touch'
-import { exportBackup, importBackup, parseBackup, type Settings } from '../lib/store'
+import { BOARD_THEMES, boardTheme, exportBackup, importBackup, parseBackup, type Settings } from '../lib/store'
 
 const DEPTHS: [Settings['depth'], Text, Text][] = [
   ['snel', ['Fast', 'Snel'], ['Good for bullet and blitz.', 'Goed voor bullet en blitz.']],
@@ -66,6 +66,12 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
         <legend>{t('Depth of new reviews', 'Diepte van nieuwe reviews')}</legend>
         {DEPTHS.map(([id, label, text]) => (
           <label key={id} className="option"><input type="radio" name="depth" checked={settings.depth === id} onChange={() => onChange({ ...settings, depth: id })} /><span><b>{tr(label)}</b><small>{tr(text)}</small></span></label>
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>{t('Board colour', 'Kleur van het bord')}</legend>
+        {BOARD_THEMES.map(([id, label]) => (
+          <label key={id} className="option"><input type="radio" name="board" checked={boardTheme(settings.board) === id} onChange={() => onChange({ ...settings, board: id })} /><i className="swatch" data-board={id} aria-hidden /><span><b>{tr(label)}</b></span></label>
         ))}
       </fieldset>
       <fieldset>
