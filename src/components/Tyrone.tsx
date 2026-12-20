@@ -134,19 +134,19 @@ export function Avatar({ mood }: { mood: Mood }) {
 export type Tone = '' | 'ok' | 'bad'
 
 /**
- * Tyrone met een tekstwolkje. Eerst de kop (het oordeel of het idee), dan hooguit twee zinnen uitleg,
- * dan het oordeel van Stockfish als klein label en als laatste, kleiner, een eventuele grap. Een begroeting staat juist bovenaan.
+ * Tyrone met twee vakken. In het groene wolkje (`says`) alleen zijn eigen woorden, daaronder los de schaakuitleg:
+ * eerst de kop (het oordeel of het idee), dan hooguit twee zinnen uitleg en het oordeel van Stockfish als klein label.
+ * Zegt hij niets, dan staat de uitleg naast hem.
  */
-export function Coach({ mood, greeting, title, tag, note, joke, tone = '', children }: { mood: Mood; greeting?: string | null; title?: ReactNode; tag?: string | null; note?: string; joke?: string | null; tone?: Tone; children?: ReactNode }) {
+export function Coach({ mood, says, title, tag, note, tone = '', children }: { mood: Mood; says?: string | null; title?: ReactNode; tag?: string | null; note?: string; tone?: Tone; children?: ReactNode }) {
   return (
     <div className={`coach ${tone}`} aria-live="polite">
       <Avatar mood={mood} />
+      {says && <p className="says">{says}</p>}
       <div className="bubble">
-        {greeting && <p className="joke">{greeting}</p>}
         {(title || tag) && <p className="bubble-title">{title && <b>{title}</b>}{tag && <span className="idea">{tag}</span>}</p>}
         {children}
         {note && <p className="note">{note}</p>}
-        {joke && <p className="joke">{joke}</p>}
       </div>
     </div>
   )

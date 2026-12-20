@@ -19,7 +19,7 @@ import { Coach, type Tone } from './Tyrone'
 /** Wat er met een vraag gebeurd is. `right` telt voor de quizscore. */
 interface Answer { right: boolean; shown?: boolean; picked?: number; also?: string }
 interface Miss { fen: string; last: string; title: string; text: string; tone: Tone; marks: Shape[] }
-interface Speech { mood: Mood; title?: string; text?: string; note?: string; joke?: string | null; tone?: Tone; marks: Shape[] }
+interface Speech { mood: Mood; title?: string; text?: string; note?: string; says?: string | null; tone?: Tone; marks: Shape[] }
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -157,7 +157,7 @@ export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }:
     const judged = ready ? evalOf(solved ? goal.after : fr.fen) : undefined
     const note = judged && evalNote(judged.score)
     if (finished) return score === quiz.length
-      ? { mood: 'cheering', tone: 'ok', title: steps.length ? t(`Lesson finished: ${score} of ${quiz.length} right.`, `Les klaar: ${score} van ${quiz.length} goed.`) : t(`Quiz finished: ${score} of ${quiz.length} right.`, `Quiz klaar: ${score} van ${quiz.length} goed.`), text: t('You have got this one. On to the next.', 'Deze heb je door. Op naar de volgende.'), joke: saying('solved', lesson.id), marks: [] }
+      ? { mood: 'cheering', tone: 'ok', title: steps.length ? t(`Lesson finished: ${score} of ${quiz.length} right.`, `Les klaar: ${score} van ${quiz.length} goed.`) : t(`Quiz finished: ${score} of ${quiz.length} right.`, `Quiz klaar: ${score} van ${quiz.length} goed.`), text: t('You have got this one. On to the next.', 'Deze heb je door. Op naar de volgende.'), says: saying('solved', lesson.id), marks: [] }
       : { mood: 'thinking', title: steps.length ? t(`Lesson finished: ${score} of ${quiz.length} right.`, `Les klaar: ${score} van ${quiz.length} goed.`) : t(`Quiz finished: ${score} of ${quiz.length} right.`, `Quiz klaar: ${score} van ${quiz.length} goed.`), text: t('Go through it once more, then it sticks.', 'Loop hem nog een keer door, dan blijft het hangen.'), marks: [] }
     if (miss) return { mood: checking ? 'thinking' : miss.tone === 'ok' ? 'happy' : 'disappointed', title: miss.title, text: miss.text, tone: miss.tone, marks: miss.marks }
     if (answer) {
@@ -168,7 +168,7 @@ export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }:
         : t('Right!', 'Goed!')
       return {
         mood: answer.right ? 'happy' : answer.shown ? 'thinking' : 'disappointed', title, text: lessonText(step?.ask?.good ?? question!.why), note, tone: answer.right ? 'ok' : answer.shown ? '' : 'bad',
-        joke: answer.right ? saying('good', `${lesson.id}:${pos}`) : null, marks: goal ? [{ from: goal.from, to: goal.to, color: 'green' }] : marksOf(question?.marks),
+        says: answer.right ? saying('good', `${lesson.id}:${pos}`) : null, marks: goal ? [{ from: goal.from, to: goal.to, color: 'green' }] : marksOf(question?.marks),
       }
     }
     if (hint && goal) return { mood: 'wink', title: t('Hint', 'Hint'), text: hintWords(fr.fen, [goal.lan]), marks: hintMarks(hint, goal.lan) }
@@ -194,7 +194,7 @@ export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }:
             <progress value={pos} max={total} aria-label={t('Progress in this lesson', 'Voortgang in deze les')} />
             <small>{finished ? t('Finished', 'Klaar') : question ? t('Quiz', 'Quiz') : t(`Step ${pos + 1} of ${steps.length}`, `Stap ${pos + 1} van ${steps.length}`)}{toMove}</small>
           </div>
-          <Coach mood={say.mood} title={say.title} note={say.note} joke={say.joke} tone={say.tone}>{say.text && <p>{say.text}</p>}</Coach>
+          <Coach mood={say.mood} title={say.title} note={say.note} says={say.says} tone={say.tone}>{say.text && <p>{say.text}</p>}</Coach>
           {question?.options && !finished && (
             <ol className="answers">{question.options.map((o, i) => {
               const state = !answer ? undefined : i === question.right ? 'right' : i === answer.picked ? 'wrong' : 'rest'

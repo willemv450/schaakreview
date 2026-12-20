@@ -21,41 +21,84 @@ export function reviewMood(label: Label, mine: boolean, moment: Moment | null, m
 }
 
 /**
- * Tyrone is van Jamaicaanse afkomst en gebruikt af en toe een echte uitdrukking van daar, gespeld zoals het hoort.
- * De grap gaat altijd over schaken: geen scheldwoorden, geen clichés en geen nagebootst accent.
+ * Tyrone is van Jamaicaanse afkomst: elke uitspraak begint met een echte uitdrukking van daar, gespeld zoals het hoort.
+ * De grap gaat altijd over schaken: geen scheldwoorden, geen clichés en geen nagebootst accent. Vriendelijk en kort, nooit gemeen.
  */
-export const JAMAICAN = {
-  // Wah gwaan: hoe gaat het? Mi deh yah: ik ben er. One one coco full basket: spreekwoord, beetje bij beetje kom je er.
-  greeting: [['Wah gwaan! Your pieces were already asking for you.', 'Wah gwaan! Je stukken vroegen al naar je.'], ['Mi deh yah. The board is ready, so no excuses.', 'Mi deh yah. Het bord staat klaar, dus geen smoesjes.'], ['One one coco full basket. Step by step, just like a pawn.', 'One one coco full basket. Stap voor stap, net als een pion.']],
-  // Likkle more: tot later. Walk good: het ga je goed.
-  bye: [['Likkle more! Same board, new day.', 'Likkle more! Zelfde bord, nieuwe dag.'], ['Walk good! Your pieces can have a rest now.', 'Walk good! Je stukken mogen nu uitrusten.']],
-  // Irie: goed, fijn. Big up yuhself: je mag trots zijn. Nuff respect: veel respect. Everyting criss: alles prima.
-  good: [['Irie. More of that, please.', 'Irie. Doe er nog maar zo een.'], ['Big up yuhself! That was sharp.', 'Big up yuhself! Die was scherp.']],
-  brilliant: [['Nuff respect! Even the engine sat up straight.', 'Nuff respect! Zelfs de engine ging rechtop zitten.']],
-  solved: [['Everyting criss! The next puzzle is getting nervous.', 'Everyting criss! De volgende puzzel wordt al zenuwachtig.']],
-  mate: [['Walk good, king. Not that there is anywhere left to walk.', 'Walk good, koning. Al kun je nergens meer heen.']],
-  // Nuh worry: maak je geen zorgen. Cho: ach, verdorie (netjes). Bwoy: jongen toch.
-  wrong: [['Nuh worry. Wrong moves are free in here.', 'Nuh worry. Foute zetten zijn hier gratis.']],
-  mistake: [['Cho! And that square looked so friendly.', 'Cho! En dat veld zag er zo vriendelijk uit.']],
-  blunder: [['Bwoy… even the pawns looked away.', 'Bwoy… zelfs de pionnen keken even weg.'], ['Bwoy… that one is not going in the family album.', 'Bwoy… die komt niet in het familiealbum.']],
-  queenLost: [['Likkle more, queen. We will miss you.', 'Likkle more, dame. We gaan je missen.']],
-  // Mi soon come: ik kom er zo aan. Tek time: rustig aan.
-  hint: [['Mi soon come with the answer, but you go first.', 'Mi soon come met het antwoord, maar jij mag eerst.'], ['Tek time. The clock is not looking.', 'Tek time. De klok kijkt even niet.']],
-} satisfies Record<Moment, Text[]>
-
-/** Vriendelijk en kort, nooit gemeen. */
 export const SAYINGS: Record<Moment, Text[]> = {
-  greeting: [...JAMAICAN.greeting, ['There you are. Let’s play.', 'Daar ben je. We gaan beginnen.'], ['Back for more? I like it.', 'Alweer terug? Dat zie ik graag.']],
-  bye: [...JAMAICAN.bye, ['Good work. Now go and win something.', 'Goed gewerkt. Ga nu maar iets winnen.'], ['That’s it for today. High five.', 'Dat was het voor vandaag. High five.']],
-  good: [...JAMAICAN.good, ['Easy money!', 'Makkelijk verdiend!'], ['Clean.', 'Netjes.'], ['Textbook stuff.', 'Zo hoort het in het boekje.'], ['Smooth.', 'Soepel.']],
-  brilliant: [...JAMAICAN.brilliant, ['Okay, that was cold.', 'Oké, dat was ijskoud.'], ['Did you just do that?', 'Deed je dat nou echt?']],
-  solved: [...JAMAICAN.solved, ['Nailed it.', 'Raak.'], ['Puzzle? What puzzle?', 'Puzzel? Welke puzzel?'], ['Too easy for you.', 'Te makkelijk voor jou.']],
-  mate: [...JAMAICAN.mate, ['Lights out.', 'Licht uit.'], ['Game over, no extra lives.', 'Einde verhaal, geen extra levens.']],
-  wrong: [...JAMAICAN.wrong, ['Close, but no cookie.', 'Bijna, maar geen koekje.'], ['Nope. Shake it off and look again.', 'Mis. Even schudden en opnieuw kijken.'], ['Plot twist: that doesn’t work.', 'Plotwending: dat werkt niet.']],
-  mistake: [...JAMAICAN.mistake, ['That one hurts a little.', 'Die doet een beetje pijn.'], ['We’ve all been there.', 'Dat hebben we allemaal weleens.']],
-  blunder: [...JAMAICAN.blunder, ['Bro… what was that?', 'Bro… wat was dat?'], ['Oof.', 'Au.'], ['Let’s pretend that didn’t happen.', 'We doen alsof dat niet gebeurd is.']],
-  queenLost: [...JAMAICAN.queenLost, ['Your queen just went on holiday.', 'Je dame is net op vakantie gegaan.'], ['Queen gone. Sad times.', 'Dame weg. Droevige tijden.']],
-  hint: [...JAMAICAN.hint, ['Psst… you’ve got this.', 'Psst… dit kun jij.'], ['Take your time.', 'Neem de tijd.']],
+  // Wah gwaan: hoe gaat het? Mi deh yah: ik ben er. Bless up: het ga je goed (bij komen en gaan).
+  // One one coco full basket en Every mickle mek a muckle: spreekwoorden, beetje bij beetje kom je er.
+  greeting: [
+    ['Wah gwaan! Your pieces were already asking for you.', 'Wah gwaan! Je stukken vroegen al naar je.'],
+    ['Mi deh yah. The board is ready, so no excuses.', 'Mi deh yah. Het bord staat klaar, dus geen smoesjes.'],
+    ['One one coco full basket. Step by step, just like a pawn.', 'One one coco full basket. Stap voor stap, net als een pion.'],
+    ['Every mickle mek a muckle. One good move, then another.', 'Every mickle mek a muckle. Eén goede zet, en dan nog een.'],
+    ['Bless up! Your knights are already jumping about.', 'Bless up! Je paarden springen al in het rond.'],
+  ],
+  // Likkle more: tot later. Walk good: het ga je goed. Nuff respect: veel respect.
+  bye: [
+    ['Likkle more! Same board, new day.', 'Likkle more! Zelfde bord, nieuwe dag.'],
+    ['Walk good! Your pieces can have a rest now.', 'Walk good! Je stukken mogen nu uitrusten.'],
+    ['Bless up! The king can take his crown off now.', 'Bless up! De koning mag zijn kroon nu afzetten.'],
+    ['Nuff respect! Even your pawns worked overtime.', 'Nuff respect! Zelfs je pionnen hebben overgewerkt.'],
+  ],
+  // Irie: goed, fijn. Big up yuhself: je mag trots zijn. Yuh dun know: dat weet je toch. Everyting criss: alles prima.
+  good: [
+    ['Irie. More of that, please.', 'Irie. Doe er nog maar zo een.'],
+    ['Big up yuhself! That was sharp.', 'Big up yuhself! Die was scherp.'],
+    ['Yuh dun know! Straight from the textbook.', 'Yuh dun know! Zo uit het boekje.'],
+    ['Everyting criss. Even the board is smiling.', 'Everyting criss. Zelfs het bord lacht.'],
+    ['Nuff respect. That hand did not shake.', 'Nuff respect. Die hand trilde niet.'],
+  ],
+  // Big tings a gwaan: er gebeuren grote dingen.
+  brilliant: [
+    ['Nuff respect! Even the engine sat up straight.', 'Nuff respect! Zelfs de engine ging rechtop zitten.'],
+    ['Big tings a gwaan! Put a frame around this move.', 'Big tings a gwaan! Hang deze zet maar in een lijstje.'],
+    ['Big up yuhself! Did you really just do that?', 'Big up yuhself! Deed je dat nou echt?'],
+  ],
+  solved: [
+    ['Everyting criss! The next one is getting nervous.', 'Everyting criss! De volgende wordt al zenuwachtig.'],
+    ['Irie! That one never stood a chance.', 'Irie! Die had geen schijn van kans.'],
+    ['Big tings a gwaan! Too easy for you.', 'Big tings a gwaan! Te makkelijk voor jou.'],
+    ['Yuh dun know! Bring on the next one.', 'Yuh dun know! Kom maar op met de volgende.'],
+  ],
+  mate: [
+    ['Walk good, king. Not that there is anywhere left to walk.', 'Walk good, koning. Al kun je nergens meer heen.'],
+    ['Likkle more, king! No extra lives in this game.', 'Likkle more, koning! Extra levens zijn er niet.'],
+    ['Big tings a gwaan! Lights out for the king.', 'Big tings a gwaan! Licht uit voor de koning.'],
+  ],
+  // Nuh worry: maak je geen zorgen. Tek time: rustig aan. Cho: ach, kom nou (netjes).
+  wrong: [
+    ['Nuh worry. Wrong moves are free in here.', 'Nuh worry. Foute zetten zijn hier gratis.'],
+    ['Tek time. Shake it off and look again.', 'Tek time. Even schudden en opnieuw kijken.'],
+    ['Cho! Plot twist: that one does not work.', 'Cho! Plotwending: die werkt niet.'],
+    ['One one coco full basket. Just not this one.', 'One one coco full basket. Alleen deze niet.'],
+  ],
+  // Chicken merry, hawk deh near: spreekwoord, juist als je vrolijk bent is het gevaar dichtbij. Bwoy: jongen toch.
+  mistake: [
+    ['Cho! And that square looked so friendly.', 'Cho! En dat veld zag er zo vriendelijk uit.'],
+    ['Chicken merry, hawk deh near. And this hawk plays chess.', 'Chicken merry, hawk deh near. En deze havik kan schaken.'],
+    ['Nuh worry. We have all been there.', 'Nuh worry. Dat hebben we allemaal weleens.'],
+    ['Bwoy… that one stings a little.', 'Bwoy… die doet een beetje pijn.'],
+  ],
+  // Mash up: kapot.
+  blunder: [
+    ['Bwoy… even the pawns looked away.', 'Bwoy… zelfs de pionnen keken even weg.'],
+    ['Bwoy… that one is not going in the family album.', 'Bwoy… die komt niet in het familiealbum.'],
+    ['Cho! We never saw that one, deal?', 'Cho! Die hebben we nooit gezien, afgesproken?'],
+    ['Mash up! That plan needs a plaster.', 'Mash up! Dat plan heeft een pleister nodig.'],
+  ],
+  queenLost: [
+    ['Likkle more, queen. We will miss you.', 'Likkle more, dame. We gaan je missen.'],
+    ['Walk good, queen. Send us a postcard.', 'Walk good, dame. Stuur ons een kaartje.'],
+    ['Cho! The queen just went on holiday.', 'Cho! De dame is net op vakantie gegaan.'],
+  ],
+  // Mi soon come: ik kom er zo aan. Wi likkle but wi tallawah: we zijn klein, maar sterk.
+  hint: [
+    ['Mi soon come with the answer, but you go first.', 'Mi soon come met het antwoord, maar jij mag eerst.'],
+    ['Tek time. The clock is not looking.', 'Tek time. De klok kijkt even niet.'],
+    ['Wi likkle but wi tallawah. Small hint, big help.', 'Wi likkle but wi tallawah. Kleine hint, grote hulp.'],
+    ['Mi deh yah. And I never told you this.', 'Mi deh yah. En dit heb je niet van mij.'],
+  ],
 }
 
 let jokes = true
@@ -70,8 +113,8 @@ function hash(s: string): number {
   return h >>> 0
 }
 
-/** Bij gewone momenten niet elke keer een grap: dan wordt het irritant. */
-const ALWAYS: Moment[] = ['blunder', 'queenLost', 'mate', 'brilliant', 'solved', 'greeting', 'bye']
+/** Bij de andere momenten zegt hij ongeveer drie van de vier keer iets: elke keer wordt irritant. */
+const ALWAYS: Moment[] = ['mistake', 'blunder', 'queenLost', 'mate', 'brilliant', 'solved', 'greeting', 'bye']
 
 /**
  * Kiest een uitspraak. Hetzelfde `seed` geeft dezelfde uitspraak (het scherm tekent vaak opnieuw);
@@ -87,7 +130,7 @@ export function createPicker() {
     if (!chosen.has(key)) {
       const h = hash(key)
       let pick: Text | null = null
-      if (ALWAYS.includes(moment) || h % 2 === 0) {
+      if (ALWAYS.includes(moment) || h % 4 !== 0) {
         const said = used.get(moment) ?? []
         const round = said.length < SAYINGS[moment].length ? said : []
         const left = SAYINGS[moment].filter((s) => !round.includes(s) && s !== said.at(-1))

@@ -92,7 +92,7 @@ export function OpeningTrainer({ opening, initial, quizScore, only, after, onDon
         <div className="puzzle-talk">
           <Coach mood={missed ? trapped ? 'shocked' : 'disappointed' : done && !errors ? learn ? 'happy' : 'proud' : 'thinking'} tone={done && !learn && !errors ? 'ok' : missed ? 'bad' : ''}
             title={trapped ? t('That is the trap!', 'Dat is de valkuil!') : `${trap ? `${t('Trap', 'Valkuil')}: ` : ''}${tr(line.name)}`}
-            joke={done && !learn && !errors ? saying('solved', items[index].key) : null}>
+            says={done && !learn && !errors ? saying('solved', items[index].key) : null}>
             <p>{mine && learn && <b>{prettySan(target.san)}: </b>}{text}</p>
           </Coach>
           <div className="actions">

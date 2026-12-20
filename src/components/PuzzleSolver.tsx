@@ -23,7 +23,7 @@ interface Good { idea: string | null; text: string; note?: string; marks: Shape[
 interface Wrong { spot: Spot; text: string; marks: Shape[]; moment: Moment }
 interface Compared { label: string; text: string; note?: string; marks: Shape[] }
 type Final = { kind: 'steps'; steps: Step[] } | { kind: 'compare'; better?: Compared; played?: Compared; error?: string }
-interface Speech { mood: Mood; title?: string; tag?: string | null; text?: string; note?: string; joke?: string | null; tone?: Tone; marks: Shape[] }
+interface Speech { mood: Mood; title?: string; tag?: string | null; text?: string; note?: string; says?: string | null; tone?: Tone; marks: Shape[] }
 
 const loading = () => t('Loading the explanation…', 'Uitleg laden…')
 const failed = () => t('The explanation could not be loaded.', 'De uitleg kon niet worden geladen.')
@@ -248,13 +248,13 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
         : t('Tap a step below to see each move explained.', 'Tik hieronder op een stap voor de uitleg per zet.'))
       const mood = clean ? MOOD[good?.moment === 'mate' ? 'mate' : 'solved'] : revealed ? 'disappointed' : 'happy'
       return { mood, title: message, tag, text, note: good?.note, tone: clean ? 'ok' : '',
-        joke: clean ? saying(good?.moment === 'mate' ? 'mate' : 'solved', puzzle.id) : null, marks: good && at === good.at ? good.marks : [] }
+        says: clean ? saying(good?.moment === 'mate' ? 'mate' : 'solved', puzzle.id) : null, marks: good && at === good.at ? good.marks : [] }
     }
     if (!live) return { mood: 'thinking', title: t('You are looking at an earlier position.', 'Je bekijkt een eerdere stelling.'), text: t('Go forward to continue.', 'Ga vooruit om verder te spelen.'), marks: [] }
-    if (phase === 'wrong' && wrong) return { mood: MOOD[wrong.moment], title: message, text: wrong.text, tone: 'bad', joke: wrong.text === loading() ? null : saying(wrong.moment, `${puzzle.id}:${tries}`), marks: wrong.marks }
+    if (phase === 'wrong' && wrong) return { mood: MOOD[wrong.moment], title: message, text: wrong.text, tone: 'bad', says: wrong.text === loading() ? null : saying(wrong.moment, `${puzzle.id}:${tries}`), marks: wrong.marks }
     if (phase === 'checking') return { mood: 'thinking', title: puzzle.mistake ? t('Checking…', 'Even nakijken…') : t('Let’s see…', 'Eens kijken…'), marks: [] }
-    if (hint > 0) return { mood: MOOD.hint, title: t('Hint', 'Hint'), text: hintWords(current.fen, puzzle.solution.slice(step), puzzle.themes), note: hint === 3 ? t('This puzzle counts as not solved.', 'Deze puzzel telt als niet opgelost.') : undefined, joke: hint === 1 ? saying('hint', `${puzzle.id}:${step}`) : null, marks: hintMarks(hint, expected) }
-    if (good) return { mood: MOOD[good.moment], title: message, tag: good.idea, text: good.text, note: good.note, tone: 'ok', joke: saying(good.moment, `${puzzle.id}:${good.at}`), marks: at === good.at ? good.marks : [] }
+    if (hint > 0) return { mood: MOOD.hint, title: t('Hint', 'Hint'), text: hintWords(current.fen, puzzle.solution.slice(step), puzzle.themes), note: hint === 3 ? t('This puzzle counts as not solved.', 'Deze puzzel telt als niet opgelost.') : undefined, says: hint === 1 ? saying('hint', `${puzzle.id}:${step}`) : null, marks: hintMarks(hint, expected) }
+    if (good) return { mood: MOOD[good.moment], title: message, tag: good.idea, text: good.text, note: good.note, tone: 'ok', says: saying(good.moment, `${puzzle.id}:${good.at}`), marks: at === good.at ? good.marks : [] }
     return { mood: 'thinking', title: message || (puzzle.mistake ? t('What was better?', 'Wat was beter?') : t('Find the best move.', 'Zoek de beste zet.')), marks: [] }
   }
   const say = speech()
@@ -277,7 +277,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
         <div className="puzzle-talk">
           <p className="verdict-line"><i className={`side ${side}`} /> <b>{side === 'w' ? t('You play White', 'Jij speelt wit') : t('You play Black', 'Jij speelt zwart')}</b></p>
           {puzzle.mistake && <p className="verdict-line"><Badge label={puzzle.mistake.label} /> {t('Here you played', 'Hier speelde je')} {prettySan(sanOf(puzzle.fen, puzzle.mistake.played))} ({labelName(puzzle.mistake.label).toLowerCase()}).</p>}
-          <Coach mood={say.mood} title={say.title} tag={say.tag} note={say.note} joke={say.joke} tone={say.tone}>{say.text && <p>{say.text}</p>}</Coach>
+          <Coach mood={say.mood} title={say.title} tag={say.tag} note={say.note} says={say.says} tone={say.tone}>{say.text && <p>{say.text}</p>}</Coach>
           <div className="actions">
             {phase === 'done' ? <button className="primary" autoFocus onClick={onNext}>{nextLabel ?? t('Next puzzle', 'Volgende puzzel')}</button>
               : phase === 'wrong' ? <>
