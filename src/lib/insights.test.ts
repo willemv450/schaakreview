@@ -53,10 +53,10 @@ describe('inzichten', () => {
     expect(i.byStrength.equal.games).toBe(4)
   })
   it('telt openingen per kleur, zonder onbekende, met de bijbehorende training', () => {
-    expect(i.openings.w[0]).toMatchObject({ name: 'Italian Game Two Knights', tally: { games: 12, score: 100 }, training: 'italiaans' })
-    expect(i.openings.b.map((o) => o.name)).toEqual(['Caro Kann Defense', 'Italian Game'])
+    expect(i.openings.w[0]).toMatchObject({ id: 'italian', variants: [{ name: 'Italian Game: Two Knights', games: 12 }, { name: 'Italian Game', games: 1 }], tally: { games: 13, score: 96 }, training: 'italiaans' })
+    expect(i.openings.b.map((o) => o.name[0])).toEqual(['Caro-Kann', 'Italian Game'])
     expect(i.openings.b[0].training).toBe('carokann')
-    expect(trainingFor('Caro Kann Defense', 'w')).toBeUndefined()
+    expect(trainingFor('caro-kann', 'w')).toBeUndefined()
   })
   it('telt hoe je verliest, met verlaten partijen apart', () => {
     expect(i.losses).toEqual({ total: 14, reasons: { checkmated: 3, resigned: 0, timeout: 10, abandoned: 1, other: 0 } })
@@ -65,7 +65,7 @@ describe('inzichten', () => {
     expect(i.patterns.length).toBeLessThanOrEqual(3)
     // Zwart kost 14 × 96 / 200 ≈ 6,7 punten, tijd 10 / 2 = 5, de Caro-Kann 10 × 46 / 100 = 4,6.
     expect(i.patterns.map((p) => p.kind)).toEqual(['color', 'time', 'opening'])
-    expect(i.patterns[2]).toMatchObject({ name: 'Caro Kann Defense', color: 'b', training: 'carokann' })
+    expect(i.patterns[2]).toMatchObject({ name: ['Caro-Kann', 'Caro-Kann'], color: 'b', training: 'carokann' })
   })
   it('geeft geen patronen bij te weinig partijen', () => {
     expect(insights(many(9, { result: 'timeout' }), {}, 'ik').patterns).toEqual([])

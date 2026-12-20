@@ -4,6 +4,7 @@ import type { Text } from '../i18n'
 import type { Lesson } from '../lessons/types'
 import { BLACK } from './black'
 import type { Line, Opening } from './types'
+import { familyOf, firstMoves } from './names'
 import { WHITE } from './white'
 
 export type { Line, Opening, Trap } from './types'
@@ -34,10 +35,9 @@ export const itemsOf = (o: Opening): { key: string; line: Line; trap: boolean }[
   ...o.traps.map((line, i) => ({ key: `${o.id}:v${i}`, line, trap: true })),
 ]
 
-const firstMoves = (pgn: string) => pgn.slice(pgn.lastIndexOf('\n\n') + 2).slice(0, 400).replace(/\{[^}]*\}?/g, '').replace(/\d+\.+/g, '').replace(/[+#]/g, '').trim().replace(/\s+/g, ' ')
 /** Speelde jij deze opening in deze partij? */
 export const playedIn = (o: Opening, g: Game, username: string) =>
-  colorOf(g, username) === o.side && (o.first ? o.first.test(firstMoves(g.pgn)) : o.match.test(g.opening))
+  colorOf(g, username) === o.side && o.families.includes(familyOf(g) ?? '') && (!o.first || o.first.test(firstMoves(g.pgn)))
 
 /** De quiz van een opening: drie keer zelf de zet vinden, in de vorm van een les zonder stappen. */
 export function quizOf(o: Opening): Lesson {

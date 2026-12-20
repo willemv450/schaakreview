@@ -19,7 +19,7 @@ import { applyResult, takePuzzle } from '../lib/puzzles'
 import { getDaily, getLessons, getPracticed, getProgress, getStats, getSummaries, getThemes, getTrainingProgress, recordMistake, recordThemes, saveSession, saveStats, updateSession, type Progress, type Settings } from '../lib/store'
 import { MOOD, saying } from '../lib/tyrone'
 
-const HOME = '#/training/vandaag'
+const HOME = '#/training/today'
 export const PART_ICON: Record<PartKind, IconName> = { mistakes: 'mistakes', theme: 'puzzle', opening: 'openings', lesson: 'lessons' }
 export const dayCount = (n: number) => t(`${n} ${n === 1 ? 'day' : 'days'}`, `${n} ${n === 1 ? 'dag' : 'dagen'}`)
 
@@ -95,7 +95,7 @@ function Overview({ data, title, onNew }: { data: Loaded; title: string; onNew: 
         <div><h1>{title}</h1><p className="muted">{t('Four short parts, 10 to 20 minutes in all.', 'Vier korte onderdelen, samen 10 tot 20 minuten.')}</p></div>
         {run.best > 0 && <p className="streak"><b>{run.now}</b> {t(`${run.now === 1 ? 'day' : 'days'} in a row, best ${run.best}`, `${run.now === 1 ? 'dag' : 'dagen'} op rij, beste ${run.best}`)}</p>}
       </div>
-      <TrainingTabs current="vandaag" />
+      <TrainingTabs current="today" />
       {ready ? <Coach mood={MOOD.bye} tone="ok" title={t('Training finished!', 'Training klaar!')} says={saying('bye', session.day)}>
           <p>{run.now > 1 ? t(`That makes ${dayCount(run.now)} in a row.`, `Dat is ${dayCount(run.now)} op rij.`) : t('Day one is done.', 'De eerste dag is binnen.')} {t('There is a new training tomorrow.', 'Morgen staat er een nieuwe training klaar.')}</p>
         </Coach>
@@ -115,7 +115,7 @@ function Overview({ data, title, onNew }: { data: Loaded; title: string; onNew: 
       </ol>
       <div className="actions">
         {!ready && <a className="button primary" href={`${HOME}/${next + 1}`}>{busy ? t('Continue', 'Verder') : t('Start', 'Begin')}: {partName(session.parts[next])}</a>}
-        {ready && <a className="button primary" href="#/partijen">{t('To your games', 'Naar je partijen')}</a>}
+        {ready && <a className="button primary" href="#/games">{t('To your games', 'Naar je partijen')}</a>}
         {!ready && (!busy || session.day !== today) && <button onClick={onNew}>{t('Make a new training', 'Maak een nieuwe training')}</button>}
       </div>
     </div>

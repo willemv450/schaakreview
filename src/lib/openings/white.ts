@@ -2,7 +2,7 @@ import type { Opening } from './types'
 
 export const WHITE: Opening[] = [
   {
-    id: 'italiaans', name: ['Italian Game', 'Italiaanse opening'], side: 'w', match: /Italian|Giuoco|Two Knights Defense/, puzzles: 'Italian_Game',
+    id: 'italiaans', name: ['Italian Game', 'Italiaanse opening'], side: 'w', families: ['italian'], puzzles: 'Italian_Game',
     idea: ['Develop quickly and aim your bishop at f7, Black’s weakest point.', 'Snel ontwikkelen en de loper op f7 richten, het zwakste punt van zwart.'],
     plans: [
       ['Castle, then play c3 and d4: that is how you take the centre.', 'Rokeer en speel daarna c3 en d4: zo pak je het centrum.'],
@@ -20,7 +20,7 @@ export const WHITE: Opening[] = [
     quiz: ['1:d3', '2:Qf3+', 'v0:Nxf7'],
   },
   {
-    id: 'weens', name: ['Vienna Game', 'Weense partij'], side: 'w', match: /Vienna/, puzzles: 'Vienna_Game',
+    id: 'weens', name: ['Vienna Game', 'Weense partij'], side: 'w', families: ['vienna'], puzzles: 'Vienna_Game',
     idea: ['First the knight to c3, then often f4 to open the kingside.', 'Eerst het paard naar c3, daarna vaak f4 om de koningsvleugel te openen.'],
     plans: [
       ['Against Nf6 you push f4. Once you have castled, your rook is on that file.', 'Tegen Pf6 speel je f4. Als je gerokeerd hebt, staat je toren op die lijn.'],
@@ -38,7 +38,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:e5', '1:fxe5', 'v0:Qxf7#'],
   },
   {
-    id: 'londen', name: ['London System', 'Londensysteem'], side: 'w', match: /London/, first: /^d4 \S+ (Nf3 \S+ )?Bf4/, puzzles: 'London_System',
+    id: 'londen', name: ['London System', 'Londensysteem'], side: 'w', families: ['london'], puzzles: 'London_System',
     idea: ['Almost always the same setup: bishop on f4, pawns on d4, e3 and c3. Great if you want to learn little theory.', 'Bijna altijd dezelfde opstelling: loper op f4, pionnen op d4, e3 en c3. Fijn als je weinig theorie wilt leren.'],
     plans: [
       ['Put a knight on e5 and aim your bishop at h7. That is your attack.', 'Zet een paard op e5 en richt je loper op h7. Dat is je aanval.'],
@@ -56,7 +56,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:e3', '1:Qb3', 'v0:Nxd5'],
   },
   {
-    id: 'damegambiet', name: ['Queen’s Gambit', 'Damegambiet'], side: 'w', match: /Queens Gambit|Slav/, puzzles: 'Queens_Gambit_Declined',
+    id: 'damegambiet', name: ['Queen’s Gambit', 'Damegambiet'], side: 'w', families: ['queens-gambit-declined', 'queens-gambit-accepted', 'slav'], puzzles: 'Queens_Gambit_Declined',
     idea: ['With c4 you challenge the d5 pawn. If Black takes, you get the centre.', 'Met c4 daag je pion d5 uit. Slaat zwart, dan krijg jij het centrum.'],
     plans: [
       ['If Black takes on c4, stay calm: e3 and Bxc4 win the pawn back.', 'Slaat zwart op c4, blijf dan rustig: met e3 en Lxc4 win je de pion terug.'],
@@ -74,7 +74,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:Bg5', '2:a4', 'v0:Qf3'],
   },
   {
-    id: 'schots', name: ['Scotch Game', 'Schotse partij'], side: 'w', match: /Scotch/, puzzles: 'Scotch_Game',
+    id: 'schots', name: ['Scotch Game', 'Schotse partij'], side: 'w', families: ['scotch'], puzzles: 'Scotch_Game',
     idea: ['Open the centre right away with d4. Direct and active.', 'Meteen het centrum openen met d4. Direct en actief.'],
     plans: [
       ['The centre is open, so count moves: bring out a new piece every time.', 'Het centrum is open, dus tel de zetten: breng elke keer een nieuw stuk in het spel.'],
@@ -92,7 +92,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:e5', '2:Qxd4', 'v0:Nd5'],
   },
   {
-    id: 'spaans', name: ['Ruy Lopez', 'Spaans'], side: 'w', match: /Ruy Lopez/, first: /^e4 e5 Nf3 Nc6 Bb5/, puzzles: 'opening',
+    id: 'spaans', name: ['Ruy Lopez', 'Spaans'], side: 'w', families: ['ruy-lopez'], puzzles: 'opening',
     idea: ['The bishop attacks the knight that protects e5. Slow pressure instead of a quick attack.', 'De loper valt het paard aan dat e5 dekt. Langzame druk in plaats van een snelle aanval.'],
     plans: [
       ['You are not winning a pawn yet, but Black has to keep an eye on e5 all the time.', 'Je wint nog geen pion, maar zwart moet de hele tijd op e5 letten.'],
@@ -111,7 +111,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:c3', '3:Nxd4', 'v0:Nxc6+'],
   },
   {
-    id: 'tegen-petroff', name: ['Against the Petroff', 'Tegen Petroff'], side: 'w', match: /Petrov/, first: /^e4 e5 Nf3 Nf6/, puzzles: 'opening',
+    id: 'tegen-petroff', name: ['Against the Petroff', 'Tegen Petroff'], side: 'w', families: ['petroff'], puzzles: 'opening',
     idea: ['Black copies you and attacks e4. Take on e5, step back calmly, and you have a bit more space.', 'Zwart doet je na en valt e4 aan. Sla op e5, ga rustig terug, en je hebt iets meer ruimte.'],
     plans: [
       ['When Black plays d6, your knight goes back to f3. Only then does Black win the pawn back on e4.', 'Speelt zwart d6, dan gaat je paard terug naar f3. Pas daarna wint zwart de pion terug op e4.'],
@@ -129,7 +129,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:c4', '2:d4', 'v0:Nc6+'],
   },
   {
-    id: 'tegen-scandinavisch', name: ['Against the Scandinavian', 'Tegen Scandinavisch'], side: 'w', match: /Scandinavian/, first: /^e4 d5/, puzzles: 'opening',
+    id: 'tegen-scandinavisch', name: ['Against the Scandinavian', 'Tegen Scandinavisch'], side: 'w', families: ['scandinavian'], puzzles: 'opening',
     idea: ['Black’s queen comes out on move two. Use that: develop your pieces while you attack it.', 'De zwarte dame komt al op zet twee naar buiten. Maak daar gebruik van: ontwikkel je stukken terwijl je haar aanvalt.'],
     plans: [
       ['Take on d5 right away. Protecting e4 gives Black an easy game.', 'Sla meteen op d5. Met e4 dekken maak je het zwart makkelijk.'],
@@ -148,7 +148,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:Nc3', '2:Be2', 'v0:Bb5'],
   },
   {
-    id: 'tegen-frans', name: ['Against the French', 'Tegen het Frans'], side: 'w', match: /French/, first: /^e4 e6/, puzzles: 'French_Defense',
+    id: 'tegen-frans', name: ['Against the French', 'Tegen het Frans'], side: 'w', families: ['french'], puzzles: 'French_Defense',
     idea: ['Take space with e5 and protect d4, or trade on d5 for a calm, open position.', 'Pak ruimte met e5 en bescherm d4, of ruil op d5 voor een rustige, open stelling.'],
     plans: [
       ['After e5 everything is about d4: Black attacks it, you protect it with c3 and Nf3.', 'Na e5 draait alles om d4: zwart valt het aan, jij dekt het met c3 en Pf3.'],
@@ -167,7 +167,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:c3', '1:O-O', 'v0:Bb5+'],
   },
   {
-    id: 'tegen-philidor', name: ['Against the Philidor', 'Tegen Philidor'], side: 'w', match: /Philidor/, first: /^e4 e5 Nf3 d6/, puzzles: 'opening',
+    id: 'tegen-philidor', name: ['Against the Philidor', 'Tegen Philidor'], side: 'w', families: ['philidor'], puzzles: 'opening',
     idea: ['With d6 Black locks in one bishop. Open the centre with d4 and you are more active straight away.', 'Met d6 sluit zwart een loper op. Open het centrum met d4 en je staat meteen actiever.'],
     plans: [
       ['Push d4 as early as you can. It opens lines while Black is still setting up.', 'Speel d4 zo vroeg mogelijk. Dat opent lijnen terwijl zwart nog bezig is.'],
@@ -186,7 +186,7 @@ export const WHITE: Opening[] = [
     quiz: ['0:d4', '3:Qb3', 'v0:Nxe5'],
   },
   {
-    id: 'tegen-englund', name: ['Against the Englund Gambit', 'Tegen het Englund-gambiet'], side: 'w', match: /Englund/, first: /^d4 e5/, puzzles: 'opening',
+    id: 'tegen-englund', name: ['Against the Englund Gambit', 'Tegen het Englund-gambiet'], side: 'w', families: ['englund'], puzzles: 'opening',
     idea: ['Black gives a pawn for tricks with the queen. Take it, develop, and know the one trap.', 'Zwart geeft een pion voor trucjes met de dame. Sla hem, ontwikkel, en ken de ene valkuil.'],
     plans: [
       ['Take on e5 and play Nf3. You don’t have to keep the pawn at all costs, developing matters more.', 'Sla op e5 en speel Pf3. Je hoeft de pion niet koste wat kost te houden, ontwikkelen is belangrijker.'],

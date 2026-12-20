@@ -14,6 +14,7 @@ import { MOOD, saying, type Mood, type Moment } from '../lib/tyrone'
 import { Board } from './Board'
 import { Badge, labelName } from './labels'
 import { Coach, type Tone } from './Tyrone'
+import { Side } from './Side'
 
 type Phase = 'solve' | 'checking' | 'wrong' | 'reply' | 'done'
 interface Props { puzzle: Puzzle; onResult: (solved: boolean) => void; onNext: () => void; /** Tekst op de knop na afloop, als er geen volgende puzzel komt. */ nextLabel?: string; children?: ReactNode }
@@ -275,7 +276,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
       </section>
       <section className="panel">
         <div className="puzzle-talk">
-          <p className="verdict-line"><i className={`side ${side}`} /> <b>{side === 'w' ? t('You play White', 'Jij speelt wit') : t('You play Black', 'Jij speelt zwart')}</b></p>
+          <p className="verdict-line"><Side color={side} /> <b>{side === 'w' ? t('You play White', 'Jij speelt wit') : t('You play Black', 'Jij speelt zwart')}</b></p>
           {puzzle.mistake && <p className="verdict-line"><Badge label={puzzle.mistake.label} /> {t('Here you played', 'Hier speelde je')} {prettySan(sanOf(puzzle.fen, puzzle.mistake.played))} ({labelName(puzzle.mistake.label).toLowerCase()}).</p>}
           <Coach mood={say.mood} title={say.title} tag={say.tag} note={say.note} says={say.says} tone={say.tone}>{say.text && <p>{say.text}</p>}</Coach>
           <div className="actions">

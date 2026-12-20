@@ -7,17 +7,17 @@ import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { SideSwitch } from '../components/SideSwitch'
 import { PuzzleSolver } from '../components/PuzzleSolver'
 
-export function PuzzlesPage({ tab, onlyGame, first, settings, onChange }: { tab: 'fouten' | 'lichess'; onlyGame?: string; first?: string; settings: Settings; onChange: (s: Settings) => void }) {
+export function PuzzlesPage({ tab, onlyGame, first, settings, onChange }: { tab: 'mistakes' | 'level'; onlyGame?: string; first?: string; settings: Settings; onChange: (s: Settings) => void }) {
   return (
     <div className="page wide">
       <div className="heading">
-        <h1>{tab === 'fouten' ? t('My mistakes', 'Mijn fouten') : t('Puzzles at your level', 'Puzzels op jouw niveau')}</h1>
+        <h1>{tab === 'mistakes' ? t('My mistakes', 'Mijn fouten') : t('Puzzles at your level', 'Puzzels op jouw niveau')}</h1>
         <nav className="tabs" aria-label={t('Kind of puzzles', 'Soort puzzels')}>
-          <a href="#/puzzels/fouten" aria-current={tab === 'fouten' ? 'page' : undefined}>{t('My mistakes', 'Mijn fouten')}</a>
-          <a href="#/puzzels/lichess" aria-current={tab === 'lichess' ? 'page' : undefined}>{t('At your level', 'Op jouw niveau')}</a>
+          <a href="#/puzzles/mistakes" aria-current={tab === 'mistakes' ? 'page' : undefined}>{t('My mistakes', 'Mijn fouten')}</a>
+          <a href="#/puzzles/level" aria-current={tab === 'level' ? 'page' : undefined}>{t('At your level', 'Op jouw niveau')}</a>
         </nav>
       </div>
-      {tab === 'fouten' ? <Mistakes onlyGame={onlyGame} username={settings.username} /> : <Training first={first} settings={settings} onChange={onChange} />}
+      {tab === 'mistakes' ? <Mistakes onlyGame={onlyGame} username={settings.username} /> : <Training first={first} settings={settings} onChange={onChange} />}
     </div>
   )
 }
@@ -42,7 +42,7 @@ function Mistakes({ onlyGame, username }: { onlyGame?: string; username: string 
   if (!puzzles.length) return (
     <div className="empty">
       <p>{onlyGame ? t('You made no mistakes to practise in this game.', 'In deze partij maakte je geen fouten om te oefenen.') : t('Your own mistakes and blunders appear here as puzzles. Review a game first.', 'Hier komen je eigen fouten en blunders als puzzel. Review eerst een partij.')}</p>
-      <div className="actions"><a className="button primary" href="#/partijen">{t('Choose a game', 'Kies een partij')}</a><a className="button" href="#/puzzels/lichess">{t('Puzzles at your level', 'Puzzels op jouw niveau')}</a></div>
+      <div className="actions"><a className="button primary" href="#/games">{t('Choose a game', 'Kies een partij')}</a><a className="button" href="#/puzzles/level">{t('Puzzles at your level', 'Puzzels op jouw niveau')}</a></div>
     </div>
   )
   const puzzle = puzzles[index % puzzles.length]
@@ -53,7 +53,7 @@ function Mistakes({ onlyGame, username }: { onlyGame?: string; username: string 
         setSolved((s) => { const n = new Set(s); if (ok) n.add(puzzle.id); else n.delete(puzzle.id); return n })
       }}>
       <div className="tally"><p><b>{solved.size}</b> {t('of', 'van')} {puzzles.length} {t('solved', 'opgelost')}{onlyGame && t(' from this game', ' uit deze partij')}</p><progress value={solved.size} max={puzzles.length} /></div>
-      {onlyGame && <p><a href="#/puzzels/fouten">{t('Practise mistakes from all your games', 'Oefen fouten uit al je partijen')}</a></p>}
+      {onlyGame && <p><a href="#/puzzles/mistakes">{t('Practise mistakes from all your games', 'Oefen fouten uit al je partijen')}</a></p>}
     </PuzzleSolver>
   )
 }

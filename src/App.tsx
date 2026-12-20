@@ -4,6 +4,7 @@ import { setLang, t, tr, type Text } from './lib/i18n'
 import { setJokes } from './lib/tyrone'
 import { play, setSoundEnabled } from './lib/sound'
 import { dayOf } from './lib/daily'
+import { modernHash, readHash } from './lib/routes'
 import { boardTheme, DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
 import { DailyPage } from './pages/DailyPage'
 import { GamesPage } from './pages/GamesPage'
@@ -15,14 +16,19 @@ import { ReviewPage } from './pages/ReviewPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TrainingPage } from './pages/TrainingPage'
 
-const readRoute = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
+/** Een oud Nederlands adres verandert meteen in het nieuwe, zonder extra stap bij "terug". */
+const readRoute = () => {
+  const now = modernHash(location.hash)
+  if (now !== location.hash) history.replaceState(history.state, '', now)
+  return readHash(now)
+}
 
 interface Item { key: string; href: string; icon: IconName; text: Text; sub?: [href: string, text: Text, icon: IconName][] }
 const MENU: Item[] = [
   { key: 'home', href: '#/', icon: 'home', text: ['Home', 'Start'] },
-  { key: 'partijen', href: '#/partijen', icon: 'games', text: ['Games', 'Partijen'] },
-  { key: 'puzzels', href: '#/puzzels/fouten', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzels/fouten', ['My mistakes', 'Mijn fouten'], 'mistakes'], ['#/puzzels/lichess', ['At your level', 'Op jouw niveau'], 'level']] },
-  { key: 'training', href: '#/lessen', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/vandaag', ['Today', 'Vandaag'], 'today'], ['#/lessen', ['Lessons', 'Lessen'], 'lessons'], ['#/training/middenspel', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/eindspel', ['Endgame', 'Eindspel'], 'endgame']] },
+  { key: 'games', href: '#/games', icon: 'games', text: ['Games', 'Partijen'] },
+  { key: 'puzzles', href: '#/puzzles/mistakes', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzles/mistakes', ['My mistakes', 'Mijn fouten'], 'mistakes'], ['#/puzzles/level', ['At your level', 'Op jouw niveau'], 'level']] },
+  { key: 'training', href: '#/lessons', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/today', ['Today', 'Vandaag'], 'today'], ['#/lessons', ['Lessons', 'Lessen'], 'lessons'], ['#/training/middlegame', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/endgame', ['Endgame', 'Eindspel'], 'endgame']] },
   { key: 'insights', href: '#/insights', icon: 'insights', text: ['Insights', 'Inzichten'] },
 ]
 
@@ -51,9 +57,9 @@ export function App() {
   setLang(settings.language)
   setJokes(settings.jokes)
   const [page, a = '', b] = route
-  const section = !page ? 'home' : page === 'partij' ? 'partijen' : page === 'lessen' ? 'training' : page
-  // De openingen horen bij de lessen, maar houden hun oude adres.
-  const here = page === 'lessen' || (page === 'training' && a === 'openingen') ? '#/lessen' : `#/${page}/${a}`
+  const section = !page ? 'home' : page === 'game' ? 'games' : page === 'lessons' ? 'training' : page
+  // De openingen horen bij de lessen, maar hebben hun eigen adres.
+  const here = page === 'lessons' || (page === 'training' && a === 'openings') ? '#/lessons' : `#/${page}/${a}`
 
   return (
     <div className="shell" data-board={boardTheme(settings.board)}>
@@ -68,7 +74,7 @@ export function App() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          <a className="foot-item" href="#/instellingen" aria-current={section === 'instellingen' ? 'page' : undefined}><Icon name="settings" /><span>{t('Settings', 'Instellingen')}</span></a>
+          <a className="foot-item" href="#/settings" aria-current={section === 'settings' ? 'page' : undefined}><Icon name="settings" /><span>{t('Settings', 'Instellingen')}</span></a>
           <button className="foot-item sound" aria-pressed={settings.sound} onClick={() => {
             const sound = !settings.sound
             setSoundEnabled(sound)
@@ -78,13 +84,13 @@ export function App() {
         </div>
       </aside>
       <main>
-        {page === 'partij' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
-          : page === 'puzzels' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'lichess' ? 'lichess' : 'fouten'} onlyGame={a === 'fouten' ? b : undefined} first={a === 'lichess' ? b : undefined} settings={settings} onChange={change} />
-          : page === 'lessen' ? <LessonsPage category={a} item={b} settings={settings} />
-          : page === 'training' && a === 'vandaag' ? <DailyPage key={b ?? day} part={b} settings={settings} />
+        {page === 'game' && a ? <ReviewPage key={a} id={a} startPly={Number(b) || 0} settings={settings} />
+          : page === 'puzzles' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'level' ? 'level' : 'mistakes'} onlyGame={a === 'mistakes' ? b : undefined} first={a === 'level' ? b : undefined} settings={settings} onChange={change} />
+          : page === 'lessons' ? <LessonsPage category={a} item={b} settings={settings} />
+          : page === 'training' && a === 'today' ? <DailyPage key={b ?? day} part={b} settings={settings} />
           : page === 'training' ? <TrainingPage phase={a} item={b} settings={settings} onChange={change} />
-          : page === 'instellingen' ? <SettingsPage settings={settings} onChange={change} />
-          : page === 'partijen' ? <GamesPage settings={settings} />
+          : page === 'settings' ? <SettingsPage settings={settings} onChange={change} />
+          : page === 'games' ? <GamesPage settings={settings} />
           : page === 'insights' ? <InsightsPage settings={settings} />
           : <HomePage key={day} settings={settings} />}
       </main>

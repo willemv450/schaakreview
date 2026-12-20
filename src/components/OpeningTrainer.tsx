@@ -9,6 +9,7 @@ import { saying } from '../lib/tyrone'
 import { Board } from './Board'
 import { Icon } from './Icon'
 import { Coach } from './Tyrone'
+import { openingHref } from '../lib/routes'
 
 /** De zet waar de valkuil voor waarschuwt, als die in deze stelling kan. */
 function wrongUci(line: Trap, before?: string) {
@@ -72,7 +73,7 @@ export function OpeningTrainer({ opening, initial, quizScore, only, after, onDon
   const nextItem = items[index + 1]
   // Trap je in de valkuil zelf, dan is de uitleg nuttiger dan alleen de goede zet.
   const trapped = missed && missed === wrongUci(line, target?.before)
-  const quizHref = `#/training/openingen/quiz-${opening.id}`
+  const quizHref = openingHref(opening.id, 'quiz')
   const text = done ? (learn ? t('That was the line. Can you do it without help?', 'Dat was de variant. Lukt het ook zonder hulp?')
       : errors ? t(`Finished with ${errors} ${errors === 1 ? 'slip' : 'slips'}. Try it once more without errors.`, `Afgerond met ${errors} ${errors === 1 ? 'vergissing' : 'vergissingen'}. Probeer het nog eens foutloos.`)
       : t('No errors! You know this line.', 'Foutloos! Deze variant ken je.'))
@@ -122,7 +123,7 @@ export function OpeningTrainer({ opening, initial, quizScore, only, after, onDon
         </div>
         {!after && <div className="actions">
           <a className="button" href={quizHref}>{t('Quiz: 3 questions', 'Quiz: 3 vragen')}{quizScore !== undefined && <span className="known">{quizScore === 3 && <Icon name="check" />} {t(`${quizScore} of 3`, `${quizScore} van 3`)}</span>}</a>
-          <a className="button" href={`#/training/openingen/puzzels-${opening.id}`}>{opening.puzzles === 'opening' ? t('Opening puzzles', 'Openingspuzzels') : t('Puzzles from this opening', 'Puzzels uit deze opening')}</a>
+          <a className="button" href={openingHref(opening.id, 'puzzles')}>{opening.puzzles === 'opening' ? t('Opening puzzles', 'Openingspuzzels') : t('Puzzles from this opening', 'Puzzels uit deze opening')}</a>
         </div>}
       </section>
     </div>

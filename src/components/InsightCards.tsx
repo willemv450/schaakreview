@@ -63,7 +63,7 @@ export function ClockCard({ c, overall, tempo }: { c: ClockStats | null; overall
       <TallyRow label={t('Games with time trouble', 'Partijen met tijdnood')} tally={trouble.tally} overall={overall} />
       <TallyRow label={t('Games without time trouble', 'Partijen zonder tijdnood')} tally={c.calm} overall={overall} />
       {!tempo && <p className="muted small">{t('Choose a time control above for a fairer picture: in bullet everyone runs short of time.', 'Kies hierboven een speeltempo voor een eerlijker beeld: in bullet komt iedereen tijd tekort.')}</p>}
-      <a className="button" href="#/lessen/tempo">{t('Lessons about your clock', 'Lessen over je klok')}</a>
+      <a className="button" href="#/lessons/tempo">{t('Lessons about your clock', 'Lessen over je klok')}</a>
     </Card>
   )
 }
@@ -72,23 +72,23 @@ export function ClockCard({ c, overall, tempo }: { c: ClockStats | null; overall
 
 const SKILL: Record<SkillKey, { name: Text; how: (s: Skill) => string; href: string; link: Text }> = {
   opening: {
-    name: ['Opening', 'Opening'], href: '#/training/openingen', link: ['Practise openings', 'Oefen openingen'],
+    name: ['Opening', 'Opening'], href: '#/training/openings', link: ['Practise openings', 'Oefen openingen'],
     how: (s) => t(`Your average winning chance after move 10, according to Stockfish; 50 is equal. From ${games(s.games)}.`, `Je gemiddelde winstkans na zet 10 volgens Stockfish; 50 is gelijk. Uit ${games(s.games)}.`),
   },
   tactics: {
-    name: ['Tactics', 'Tactiek'], href: '#/lessen/tactics', link: ['Tactics lessons', 'Lessen over tactiek'],
+    name: ['Tactics', 'Tactiek'], href: '#/lessons/tactics', link: ['Tactics lessons', 'Lessen over tactiek'],
     how: (s) => t(`How often you answer a mistake by your opponent well. From ${s.count} chances in ${games(s.games)}.`, `Hoe vaak je een fout van je tegenstander goed beantwoordt. Uit ${s.count} kansen in ${games(s.games)}.`),
   },
   endgame: {
-    name: ['Endgame', 'Eindspel'], href: '#/lessen/endings', link: ['Endgame lessons', 'Lessen over eindspelen'],
+    name: ['Endgame', 'Eindspel'], href: '#/lessons/endings', link: ['Endgame lessons', 'Lessen over eindspelen'],
     how: (s) => t(`Your accuracy once at most six pieces are left, not counting kings and pawns. From ${s.count} moves in ${games(s.games)}.`, `Je accuraatheid vanaf hooguit zes stukken op het bord, koningen en pionnen niet meegeteld. Uit ${s.count} zetten in ${games(s.games)}.`),
   },
   conversion: {
-    name: ['Conversion', 'Verzilveren'], href: '#/lessen/tempo/rapid-winning', link: ['Lesson: finishing a won position', 'Les: een gewonnen stelling uitspelen'],
+    name: ['Conversion', 'Verzilveren'], href: '#/lessons/tempo/rapid-winning', link: ['Lesson: finishing a won position', 'Les: een gewonnen stelling uitspelen'],
     how: (s) => t(`How often you win after being +3 or better. From ${games(s.games)} in which you were.`, `Hoe vaak je wint nadat je +3 of beter stond. Uit ${games(s.games)} waarin dat zo was.`),
   },
   clock: {
-    name: ['Clock', 'Klok'], href: '#/lessen/tempo', link: ['Lessons about time', 'Lessen over tijd'],
+    name: ['Clock', 'Klok'], href: '#/lessons/tempo', link: ['Lessons about time', 'Lessen over tijd'],
     how: (s) => t(`In how many of your games you stay out of time trouble. From ${games(s.games)} with a clock.`, `In hoeveel van je partijen je uit tijdnood blijft. Uit ${games(s.games)} met een klok.`),
   },
 }
@@ -136,7 +136,7 @@ export function PositionsCard({ p, username }: { p: Positions; username: string 
         <p>{!won.games ? t('In none of these games were you +3 or better.', 'In geen van deze partijen stond je +3 of beter.')
           : !won.notWon.length ? t(`You were +3 or better in ${games(won.games)}, and you won every one of them.`, `Je stond in ${games(won.games)} +3 of beter, en die won je allemaal.`)
           : t(`You were +3 or better in ${games(won.games)}. You did not win ${won.notWon.length} of those (${percent(won.notWon.length, won.games)}%).`, `Je stond in ${games(won.games)} +3 of beter. Daarvan won je er ${won.notWon.length} niet (${percent(won.notWon.length, won.games)}%).`)}</p>
-        {won.notWon.length > 0 && <ul>{won.notWon.slice(0, 3).map((g) => <li key={g.id}><a href={`#/partij/${g.id}`}>{t('Against', 'Tegen')} {sides(g, username).them.name}, {day.format(g.endTime)}</a></li>)}</ul>}
+        {won.notWon.length > 0 && <ul>{won.notWon.slice(0, 3).map((g) => <li key={g.id}><a href={`#/game/${g.id}`}>{t('Against', 'Tegen')} {sides(g, username).them.name}, {day.format(g.endTime)}</a></li>)}</ul>}
       </div>
     </Card>
   )

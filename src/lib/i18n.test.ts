@@ -33,7 +33,7 @@ const texts: [string, Text][] = [
   ]),
   ...Object.values(LEVEL).map((l): [string, Text] => ['level', l]),
   ...THEMES.map(([id, name]): [string, Text] => [`theme ${id}`, name]),
-  ...[...SETS.middenspel, ...SETS.eindspel].flatMap(([id, name, text]): [string, Text][] => [[`set ${id}`, name], [`set ${id}`, text]]),
+  ...[...SETS.middlegame, ...SETS.endgame].flatMap(([id, name, text]): [string, Text][] => [[`set ${id}`, name], [`set ${id}`, text]]),
   ...Object.entries(LABEL_INFO).map(([id, l]): [string, Text] => [`label ${id}`, l.name]),
   ...Object.entries(SAYINGS).flatMap(([id, list]) => list.map((s): [string, Text] => [`Tyrone ${id}`, s])),
 ]

@@ -28,8 +28,8 @@ export const THEMES: [string, Text][] = [
 ]
 
 /** Puzzelreeksen per spelfase. */
-export const SETS: Record<'middenspel' | 'eindspel', [theme: string, name: Text, text: Text][]> = {
-  middenspel: [
+export const SETS: Record<'middlegame' | 'endgame', [theme: string, name: Text, text: Text][]> = {
+  middlegame: [
     ['middlegame', ['Everything mixed', 'Alles door elkaar'], ['Find the best move on a full board.', 'Vind de beste zet in een vol bord.']],
     ['kingsideAttack', ['Attacking the king', 'Aanval op de koning'], ['Break through after short castling.', 'Breek door na de korte rokade.']],
     ['attackingF2F7', ['Attacking f2 and f7', 'Aanval op f2 en f7'], ['The weakest point in the opening and beyond.', 'Het zwakste punt in de opening en daarna.']],
@@ -41,7 +41,7 @@ export const SETS: Record<'middenspel' | 'eindspel', [theme: string, name: Text,
     ['quietMove', ['Quiet move', 'Stille zet'], ['No check or capture, yet decisive.', 'Geen schaak of slag, wel beslissend.']],
     ['defensiveMove', ['Defending', 'Verdedigen'], ['Find the move that keeps you standing.', 'Vind de zet die je overeind houdt.']],
   ],
-  eindspel: [
+  endgame: [
     ['endgame', ['Everything mixed', 'Alles door elkaar'], ['All kinds of endgames.', 'Alle soorten eindspelen.']],
     ['pawnEndgame', ['Pawn endgame', 'Pionneneindspel'], ['Only kings and pawns.', 'Alleen koningen en pionnen.']],
     ['rookEndgame', ['Rook endgame', 'Toreneindspel'], ['The most common endgame in your games.', 'Komt in je partijen het vaakst voor.']],
@@ -52,9 +52,9 @@ export const SETS: Record<'middenspel' | 'eindspel', [theme: string, name: Text,
   ],
 }
 
-export const themeName = (theme: string): Text => [...THEMES, ...SETS.middenspel, ...SETS.eindspel].find(([id]) => id === theme)?.[1] ?? ['Puzzles', 'Puzzels']
+export const themeName = (theme: string): Text => [...THEMES, ...SETS.middlegame, ...SETS.endgame].find(([id]) => id === theme)?.[1] ?? ['Puzzles', 'Puzzels']
 /** Thema's waarin je beter of slechter kunt zijn. Een spelfase of "alles door elkaar" hoort daar niet bij. */
-export const TRAINABLE: string[] = [...THEMES, ...SETS.middenspel].map(([id]) => id).filter((id) => !['mix', 'opening', 'endgame', 'middlegame'].includes(id))
+export const TRAINABLE: string[] = [...THEMES, ...SETS.middlegame].map(([id]) => id).filter((id) => !['mix', 'opening', 'endgame', 'middlegame'].includes(id))
 
 export interface LibraryPuzzle { id: string; side: Color; rating: number; themes: string[]; row: string }
 
@@ -117,7 +117,7 @@ export function mistakePuzzles(games: Game[], summaries: Record<string, Summary>
     const me: Color = colorOf(g, username)
     return summaries[g.id].mistakes.filter((m) => m.color === me).map((m): Puzzle => ({
       id: `${g.id}:${m.ply}`, fen: m.fen, solution: [m.best], themes: [], mistake: { played: m.played, label: m.label },
-      source: { text: [`Game against ${sides(g, username).them.name}, move ${Math.floor(m.ply / 2) + 1}`, `Partij tegen ${sides(g, username).them.name}, zet ${Math.floor(m.ply / 2) + 1}`], href: `#/partij/${g.id}/${m.ply + 1}`, external: false },
+      source: { text: [`Game against ${sides(g, username).them.name}, move ${Math.floor(m.ply / 2) + 1}`, `Partij tegen ${sides(g, username).them.name}, zet ${Math.floor(m.ply / 2) + 1}`], href: `#/game/${g.id}/${m.ply + 1}`, external: false },
     }))
   })
   const solvedAt = (p: Puzzle) => progress[p.id]?.solvedAt ?? 0

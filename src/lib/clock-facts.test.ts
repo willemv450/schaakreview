@@ -137,8 +137,8 @@ describe('sterke en zwakke openingen', () => {
     const s = { createdAt: 1, accuracy: { w: 70, b: 10 }, counts: { w: {}, b: {} }, mistakes: [] } as unknown as Summary
     const i = insights(list, { [scotch[0].id]: s }, 'ik', { [scotch[0].id]: facts({ after: { 10: -120, 15: null, 30: null } }) })
     expect(i.overall.score).toBe(53)
-    expect(i.lines.w.strong.map((r) => r.name)).toEqual(['Italian Game', 'Vienna Game'])
-    expect(i.lines.w.weak).toMatchObject([{ name: 'Scotch Game', tally: { games: 6, win: 0, draw: 0, loss: 6 }, accuracy: { value: 70, games: 1 }, exit: { value: -120, games: 1 } }])
+    expect(i.lines.w.strong.map((r) => r.name[0])).toEqual(['Italian Game', 'Vienna Game'])
+    expect(i.lines.w.weak).toMatchObject([{ id: 'scotch', tally: { games: 6, win: 0, draw: 0, loss: 6 }, accuracy: { value: 70, games: 1 }, exit: { value: -120, games: 1 } }])
     expect(i.lines.b).toEqual({ strong: [], weak: [] })
   })
 })

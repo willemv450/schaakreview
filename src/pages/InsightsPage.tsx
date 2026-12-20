@@ -9,6 +9,7 @@ import { mainTimeClass, ratingSeries, type RatingPoint } from '../lib/stats'
 import { getSummaries, loadFacts, type Settings, type Summary } from '../lib/store'
 import { BatchCard, Card, ClockCard, decimal, games, pawns, PositionsCard, ResultBar, ResultNumbers, SkillsCard, Tag, TallyRow } from '../components/InsightCards'
 import { useGames } from '../components/useGames'
+import { openingHref } from '../lib/routes'
 
 const TEMPOS = ['', 'bullet', 'blitz', 'rapid']
 const PERIODS: [Period, Text][] = [['30d', ['30 days', '30 dagen']], ['90d', ['90 days', '90 dagen']], ['1y', ['1 year', '1 jaar']], ['all', ['All', 'Alles']]]
@@ -27,7 +28,7 @@ export function InsightsPage({ settings: { username } }: { settings: Settings })
 
   if (!username) return (
     <div className="page"><h1>{t('Insights', 'Inzichten')}</h1>
-      <div className="empty"><p>{t('Add your chess.com username to see insights from your games.', 'Vul je gebruikersnaam van chess.com in om inzichten uit je partijen te zien.')}</p><a className="button primary" href="#/instellingen">{t('Go to Settings', 'Naar Instellingen')}</a></div>
+      <div className="empty"><p>{t('Add your chess.com username to see insights from your games.', 'Vul je gebruikersnaam van chess.com in om inzichten uit je partijen te zien.')}</p><a className="button primary" href="#/settings">{t('Go to Settings', 'Naar Instellingen')}</a></div>
     </div>
   )
   if (!list?.length || !data || !saved) return (
@@ -90,12 +91,16 @@ function OpeningCard({ color, played, lines, overall }: { color: Color; played: 
       <div className="themes" role="group" aria-label={title}>{VIEWS.map(([v, label]) => <button key={v} aria-pressed={v === view} onClick={() => setView(v)}>{tr(label)}</button>)}</div>
       {!rows.length ? <p className="muted">{t('No opening with at least 3 games stands out yet.', 'Er springt nog geen opening met minstens 3 partijen uit.')}</p>
         : <ul className="opening-rows">{rows.map((o) => (
-          <li key={o.name}>
-            <p className="tally-head"><b lang="en">{o.name}</b> <Tag v={verdict(o.tally, overall)} /><span className="muted">{games(o.tally.games)}{o.tally.games < MIN_GAMES && t(', few games', ', weinig partijen')}</span></p>
+          <li key={o.id}>
+            <p className="tally-head"><b>{tr(o.name)}</b> <Tag v={verdict(o.tally, overall)} /><span className="muted">{games(o.tally.games)}{o.tally.games < MIN_GAMES && t(', few games', ', weinig partijen')}</span></p>
             <ResultBar tally={o.tally} />
             <ResultNumbers tally={o.tally} />
             {o.accuracy && <p className="small muted">{t(`Accuracy ${decimal(o.accuracy.value)}%`, `Accuraatheid ${decimal(o.accuracy.value)}%`)} ({games(o.accuracy.games)}){o.exit && t(`, ${pawns(o.exit.value)} for you after move 10 (${games(o.exit.games)})`, `, ${pawns(o.exit.value)} voor jou na zet 10 (${games(o.exit.games)})`)}</p>}
-            {o.training && <a href={`#/training/openingen/${o.training}`}>{t(`Practise: ${openingTitle(o.training)}`, `Oefen: ${openingTitle(o.training)}`)}</a>}
+            {o.training && <a href={openingHref(o.training)}>{t(`Practise: ${openingTitle(o.training)}`, `Oefen: ${openingTitle(o.training)}`)}</a>}
+            {o.variants.length > 1 && <details className="variants">
+              <summary>{t(`${o.variants.length} variants counted together`, `${o.variants.length} varianten samen geteld`)}</summary>
+              <ul lang="en">{o.variants.map((v) => <li key={v.name}><span>{v.name}</span><b>{v.games}</b></li>)}</ul>
+            </details>}
           </li>
         ))}</ul>}
     </Card>
@@ -122,7 +127,7 @@ function LossCard({ total, reasons }: { total: number; reasons: Record<LossReaso
 
 function ReviewCard({ r }: { r: ReturnType<typeof insights>['reviewed'] }) {
   const title = t('Accuracy and mistakes', 'Accuraatheid en fouten')
-  if (!r.games) return <Card title={title}><div className="home-empty"><p>{t('This only uses games you have reviewed. Review a game to see it here.', 'Dit gebruikt alleen partijen die je hebt gereviewd. Review een partij om dit te zien.')}</p><a className="button" href="#/partijen">{t('Choose a game', 'Kies een partij')}</a></div></Card>
+  if (!r.games) return <Card title={title}><div className="home-empty"><p>{t('This only uses games you have reviewed. Review a game to see it here.', 'Dit gebruikt alleen partijen die je hebt gereviewd. Review een partij om dit te zien.')}</p><a className="button" href="#/games">{t('Choose a game', 'Kies een partij')}</a></div></Card>
   const rows: [string, number][] = [[t('Inaccuracies', 'Onnauwkeurigheden'), r.perGame.inaccuracy], [t('Mistakes', 'Fouten'), r.perGame.mistake], [t('Missed chances', 'Gemiste kansen'), r.perGame.miss], [t('Blunders', 'Blunders'), r.perGame.blunder]]
   return (
     <Card title={title} note={t(`From ${games(r.games)} you reviewed.`, `Uit ${games(r.games)} die je reviewde.`)}>
@@ -139,25 +144,25 @@ function PatternCard({ p, overall }: { p: Pattern; overall: Tally }) {
   switch (p.kind) {
     case 'time':
       text = t(`${p.count} of your ${p.losses} losses were on time.`, `${p.count} van je ${p.losses} verliespartijen verloor je op tijd.`)
-      href = '#/lessen/tempo'; link = t('Lessons about your clock', 'Lessen over je klok'); break
+      href = '#/lessons/tempo'; link = t('Lessons about your clock', 'Lessen over je klok'); break
     case 'mated':
       text = t(`${p.count} of your ${p.losses} losses ended in checkmate.`, `${p.count} van je ${p.losses} verliespartijen eindigden in mat.`)
-      href = '#/training/middenspel/defensiveMove'; link = t('Practise defending', 'Oefen verdedigen'); break
+      href = '#/training/middlegame/defensiveMove'; link = t('Practise defending', 'Oefen verdedigen'); break
     case 'opening':
-      text = t(`With ${side(p.color)} in the ${p.name} you score ${p.tally.score}% over ${games(p.tally.games)}, against ${overall.score}% overall.`,
-        `Met ${side(p.color)} in de ${p.name} haal je ${p.tally.score}% over ${games(p.tally.games)}, tegen ${overall.score}% gemiddeld.`)
-      href = p.training ? `#/training/openingen/${p.training}` : '#/training/openingen'
+      text = t(`With ${side(p.color)} in the ${tr(p.name)} you score ${p.tally.score}% over ${games(p.tally.games)}, against ${overall.score}% overall.`,
+        `Met ${side(p.color)} in de ${tr(p.name)} haal je ${p.tally.score}% over ${games(p.tally.games)}, tegen ${overall.score}% gemiddeld.`)
+      href = p.training ? openingHref(p.training) : '#/training/openings'
       link = p.training ? t(`Practise: ${openingTitle(p.training)}`, `Oefen: ${openingTitle(p.training)}`) : t('Practise openings', 'Oefen openingen'); break
     case 'color':
       text = t(`As ${side(p.color)} you score ${p.tally.score}% (${games(p.tally.games)}), with the other colour ${p.other.score}% (${games(p.other.games)}).`,
         `Als ${side(p.color)} haal je ${p.tally.score}% (${games(p.tally.games)}), met de andere kleur ${p.other.score}% (${games(p.other.games)}).`)
-      href = '#/training/openingen'; link = t(`Practise openings for ${side(p.color)}`, `Oefen openingen voor ${side(p.color)}`); break
+      href = '#/training/openings'; link = t(`Practise openings for ${side(p.color)}`, `Oefen openingen voor ${side(p.color)}`); break
     case 'lower':
       text = t(`Against lower-rated opponents you score ${p.tally.score}% over ${games(p.tally.games)}.`, `Tegen lager gerate tegenstanders haal je ${p.tally.score}% over ${games(p.tally.games)}.`)
-      href = '#/puzzels/fouten'; link = t('Practise your own mistakes', 'Oefen je eigen fouten'); break
+      href = '#/puzzles/mistakes'; link = t('Practise your own mistakes', 'Oefen je eigen fouten'); break
     case 'blunders':
       text = t(`In your ${p.games} reviewed games you make ${decimal(p.perGame)} blunders per game on average.`, `In je ${p.games} gereviewde partijen maak je gemiddeld ${decimal(p.perGame)} blunders per partij.`)
-      href = '#/puzzels/fouten'; link = t('Practise your own mistakes', 'Oefen je eigen fouten'); break
+      href = '#/puzzles/mistakes'; link = t('Practise your own mistakes', 'Oefen je eigen fouten'); break
   }
   return <li className="pattern"><p>{text}</p><a className="button" href={href}>{link}</a></li>
 }

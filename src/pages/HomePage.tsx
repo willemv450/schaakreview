@@ -10,6 +10,7 @@ import { Icon, type IconName } from '../components/Icon'
 import { MiniBoard } from '../components/MiniBoard'
 import { useGames } from '../components/useGames'
 import { dayCount, PART_ICON } from './DailyPage'
+import { openingHref } from '../lib/routes'
 
 const DAY = 86_400_000
 
@@ -53,7 +54,7 @@ function Card({ icon, title, children, actions }: { icon: IconName; title: strin
 }
 
 const NeedName = ({ text }: { text: string }) => (
-  <div className="home-empty"><p>{text}</p><a className="button" href="#/instellingen">{t('Add your username', 'Vul je gebruikersnaam in')}</a></div>
+  <div className="home-empty"><p>{text}</p><a className="button" href="#/settings">{t('Add your username', 'Vul je gebruikersnaam in')}</a></div>
 )
 
 function GamesCard({ username, games, syncing, error, retry, summaries }: { username: string; games: Game[] | null; syncing: boolean; error: string; retry: () => void; summaries?: Record<string, Summary> }) {
@@ -70,8 +71,8 @@ function GamesCard({ username, games, syncing, error, retry, summaries }: { user
   const latest = games[0]
   return (
     <Card icon="games" title={title} actions={<>
-      <a className="button primary" href={`#/partij/${latest.id}`}>{summaries?.[latest.id] ? t('Open latest review', 'Open laatste review') : t('Review latest game', 'Review laatste partij')}</a>
-      <a className="button" href="#/partijen">{t('All games', 'Alle partijen')}</a>
+      <a className="button primary" href={`#/game/${latest.id}`}>{summaries?.[latest.id] ? t('Open latest review', 'Open laatste review') : t('Review latest game', 'Review laatste partij')}</a>
+      <a className="button" href="#/games">{t('All games', 'Alle partijen')}</a>
     </>}>
       <div className="result-strip" role="img" aria-label={t(`Results of your last ${strip.length} games, oldest first`, `Uitslagen van je laatste ${strip.length} partijen, oudste eerst`)}>
         {strip.map((g) => <i key={g.id} className={resultOf(sides(g, username).me)} />)}
@@ -82,7 +83,7 @@ function GamesCard({ username, games, syncing, error, retry, summaries }: { user
           const r = resultOf(me)
           const accuracy = summaries?.[g.id]?.accuracy[colorOf(g, username)]
           return (
-            <li key={g.id}><a href={`#/partij/${g.id}`} className={r}>
+            <li key={g.id}><a href={`#/game/${g.id}`} className={r}>
               <span className="hg-result">{tr(RESULT[r])}</span>
               <span className="hg-who"><b>{them.name}</b> <span className="muted">{them.rating}</span><small>{speedName(g.timeClass)}, {day.format(g.endTime)}</small></span>
               <span className="hg-score">{accuracy != null ? <b>{accuracy.toFixed(1)}%</b> : <span className="hg-cta">{t('Review', 'Review')}</span>}</span>
@@ -114,7 +115,7 @@ function TodayCard({ saved }: { saved: Saved | null }) {
         return <li key={k} className={ok ? 'known' : 'muted'}><Icon name={ok ? 'check' : PART_ICON[k]} /> {part ? partName(part) : tr(PART_NAME[k])}</li>
       })}</ol>
       <div className="home-actions">
-        <a className={`button ${ready ? '' : 'primary'}`} href={busy && !ready ? `#/training/vandaag/${nextPart(session!) + 1}` : '#/training/vandaag'}>{ready ? t('See the result', 'Bekijk het resultaat') : busy ? t('Continue', 'Verder') : t('Start', 'Begin')}</a>
+        <a className={`button ${ready ? '' : 'primary'}`} href={busy && !ready ? `#/training/today/${nextPart(session!) + 1}` : '#/training/today'}>{ready ? t('See the result', 'Bekijk het resultaat') : busy ? t('Continue', 'Verder') : t('Start', 'Begin')}</a>
         <span className="muted">{run.now ? t(`${dayCount(run.now)} in a row, best ${run.best}`, `${dayCount(run.now)} op rij, beste ${run.best}`) : t('Finish all four parts to start a streak.', 'Maak alle vier af en je reeks begint.')}</span>
       </div>
     </section>
@@ -134,7 +135,7 @@ function PuzzleCard({ settings, saved }: { settings: Settings; saved: Saved | nu
       const mine = username ? mistakePuzzles(await cachedGames(username), saved.summaries, saved.mistakes, username) : []
       const open = mine.filter((p) => !saved.mistakes[p.id]?.solvedAt).length
       const p = mine[0] ?? await takePuzzle('mix', side, saved.stats)
-      if (live) setPuzzle({ p, open, href: mine[0] ? '#/puzzels/fouten' : `#/puzzels/lichess/${p.id}` })
+      if (live) setPuzzle({ p, open, href: mine[0] ? '#/puzzles/mistakes' : `#/puzzles/level/${p.id}` })
     })().catch((e: Error) => { if (live) setError(e.message) })
     return () => { live = false }
   }, [saved, username, side])
@@ -144,8 +145,8 @@ function PuzzleCard({ settings, saved }: { settings: Settings; saved: Saved | nu
   return (
     <Card icon="puzzle" title={t('Puzzle Center', 'Puzzelcentrum')} actions={<>
       {puzzle && <a className="button primary" href={puzzle.href}>{t('Solve this puzzle', 'Los deze puzzel op')}</a>}
-      <a className="button" href="#/puzzels/fouten">{t('My mistakes', 'Mijn fouten')}{puzzle?.open ? ` (${puzzle.open})` : ''}</a>
-      <a className="button" href="#/puzzels/lichess">{t('At your level', 'Op jouw niveau')}</a>
+      <a className="button" href="#/puzzles/mistakes">{t('My mistakes', 'Mijn fouten')}{puzzle?.open ? ` (${puzzle.open})` : ''}</a>
+      <a className="button" href="#/puzzles/level">{t('At your level', 'Op jouw niveau')}</a>
     </>}>
       <div className="home-puzzle">
         {puzzle ? <a href={puzzle.href} className="mini-link"><MiniBoard fen={puzzle.p.fen} orientation={puzzle.p.fen.split(' ')[1] === 'w' ? 'w' : 'b'} label={`${t('Puzzle', 'Puzzel')}: ${toMove}`} /></a>
@@ -172,14 +173,14 @@ function LessonCard({ settings, saved }: { settings: Settings; saved: Saved | nu
   )
   return (
     <Card icon="training" title={t('Lesson Center', 'Lescentrum')} actions={<>
-      {lesson && <a className="button primary" href={`#/lessen/${lesson.category}/${lesson.id}`}>{saved.lessons[lesson.id]?.step ? t('Continue', 'Verder') : t('Start', 'Begin')}: {tr(lesson.name)}</a>}
-      <a className="button" href={next ? `#/training/openingen/${next}` : '#/training/openingen'}>{t('Continue with openings', 'Verder met openingen')}</a>
+      {lesson && <a className="button primary" href={`#/lessons/${lesson.category}/${lesson.id}`}>{saved.lessons[lesson.id]?.step ? t('Continue', 'Verder') : t('Start', 'Begin')}: {tr(lesson.name)}</a>}
+      <a className="button" href={next ? openingHref(next) : '#/training/openings'}>{t('Continue with openings', 'Verder met openingen')}</a>
     </>}>
       {!p ? <p className="muted">{t('Loading…', 'Laden…')}</p> : <div className="lessons">
-        {bar(t('Lessons', 'Lessen'), '#/lessen', LESSONS.filter((l) => saved.lessons[l.id]?.doneAt).length, LESSONS.length, t('lessons done', 'lessen klaar'))}
-        {bar(t('Openings', 'Openingen'), '#/training/openingen', p.lines.done, p.lines.total, t('lines learned', 'varianten geleerd'))}
-        {bar(t('Endgame', 'Eindspel'), '#/training/eindspel', p.endgames.done, p.endgames.total, t('endgames completed', 'eindspelen gelukt'))}
-        <a className="lesson" href="#/training/middenspel">
+        {bar(t('Lessons', 'Lessen'), '#/lessons', LESSONS.filter((l) => saved.lessons[l.id]?.doneAt).length, LESSONS.length, t('lessons done', 'lessen klaar'))}
+        {bar(t('Openings', 'Openingen'), '#/training/openings', p.lines.done, p.lines.total, t('lines learned', 'varianten geleerd'))}
+        {bar(t('Endgame', 'Eindspel'), '#/training/endgame', p.endgames.done, p.endgames.total, t('endgames completed', 'eindspelen gelukt'))}
+        <a className="lesson" href="#/training/middlegame">
           <span><b>{t('Middlegame', 'Middenspel')}</b><span className="muted">{t('10 puzzle sets, from king attacks to defending', '10 puzzelreeksen, van koningsaanval tot verdedigen')}</span></span>
         </a>
       </div>}

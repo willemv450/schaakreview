@@ -85,7 +85,7 @@ describe('puzzelthema', () => {
 })
 
 describe('opening', () => {
-  const caro = OPENINGS.find((o) => o.side === 'b' && o.match.test('Caro Kann Defense'))!, vienna = OPENINGS.find((o) => o.side === 'w' && !o.first && o.match.test('Vienna Game'))!
+  const caro = OPENINGS.find((o) => o.id === 'carokann')!, vienna = OPENINGS.find((o) => o.id === 'weens')!
   const games = [...many(4, { me: 'b', opening: 'Caro Kann Defense' }), ...many(6, { me: 'b', result: 'resigned', opening: 'Caro Kann Defense' }), ...many(7, { opening: 'Vienna Game' }), ...many(3, { result: 'resigned', opening: 'Vienna Game' })]
   it('kiest de laagste score vanaf 10 partijen', () => {
     expect(chooseOpening(known({ games }))).toEqual({ opening: caro.id, item: `${caro.id}:0`, why: { score: 40, games: 10 } })

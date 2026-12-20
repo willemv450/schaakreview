@@ -2,7 +2,7 @@ import type { Opening } from './types'
 
 export const BLACK: Opening[] = [
   {
-    id: 'carokann', name: ['Caro-Kann', 'Caro-Kann'], side: 'b', match: /Caro Kann/, puzzles: 'Caro-Kann_Defense',
+    id: 'carokann', name: ['Caro-Kann', 'Caro-Kann'], side: 'b', families: ['caro-kann'], puzzles: 'Caro-Kann_Defense',
     idea: ['Solid against e4: c6 supports d5, and your light-squared bishop usually gets out.', 'Stevig tegen e4: met c6 steun je d5, en je witveldige loper komt vaak gewoon naar buiten.'],
     plans: [
       ['Bishop out first, then e6. The other way round it stays locked in.', 'Eerst de loper naar buiten, dan e6. Andersom blijft hij opgesloten.'],
@@ -22,7 +22,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:Bf5', '1:e6', 'v0:Ndf6'],
   },
   {
-    id: 'carokann-zij', name: ['Caro-Kann: sidelines', 'Caro-Kann: zijvarianten'], side: 'b', match: /Caro Kann Defense (Breyer|Hillbilly)/, first: /^e4 c6 (?!d4|Nf3|Nc3)/, puzzles: 'Caro-Kann_Defense',
+    id: 'carokann-zij', name: ['Caro-Kann: sidelines', 'Caro-Kann: zijvarianten'], side: 'b', families: ['caro-kann'], first: /^e4 c6 (?!d4|Nf3|Nc3)/, puzzles: 'Caro-Kann_Defense',
     idea: ['White skips d4 and plays Bc4, d3 or the queen. Your answer stays the same: d5.', 'Wit slaat d4 over en speelt Lc4, d3 of de dame. Jouw antwoord blijft hetzelfde: d5.'],
     plans: [
       ['Always answer with d5. If the bishop is on c4, it has to move again.', 'Antwoord altijd met d5. Staat de loper op c4, dan moet hij nog een keer zetten.'],
@@ -41,7 +41,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:Bg4', '2:e5', 'v0:dxc4'],
   },
   {
-    id: 'e5', name: ['Classical with e5', 'Klassiek met e5'], side: 'b', match: /Italian|Giuoco|Two Knights Defense|Ruy Lopez|Kings Pawn|Scotch|Four Knights|Wayward|Scholar/, puzzles: 'Italian_Game',
+    id: 'e5', name: ['Classical with e5', 'Klassiek met e5'], side: 'b', families: ['kings-pawn', 'italian', 'ruy-lopez', 'scotch', 'four-knights', 'early-queen'], puzzles: 'Italian_Game',
     idea: ['The most honest answer to e4: an equal share of the centre and quick development.', 'Het eerlijkste antwoord op e4: een gelijk deel van het centrum en vlot ontwikkelen.'],
     plans: [
       ['Every move has a job: protect e5, develop a piece, or get your king safe.', 'Elke zet heeft een taak: e5 dekken, een stuk ontwikkelen, of je koning veilig zetten.'],
@@ -60,7 +60,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:g6', '2:d5', 'v0:c5'],
   },
   {
-    id: 'vroege-dame', name: ['e5 against an early queen', 'e5 tegen een vroege dame'], side: 'b', match: /Wayward|Speers|^Kings Pawn Opening$/, first: /^e4 e5 Q/, puzzles: 'opening',
+    id: 'vroege-dame', name: ['e5 against an early queen', 'e5 tegen een vroege dame'], side: 'b', families: ['early-queen'], puzzles: 'opening',
     idea: ['White comes out with the queen on move two. Protect what is under attack, then win time by attacking it.', 'Wit komt op zet twee al met de dame. Dek wat aangevallen staat en win daarna tijd door haar aan te vallen.'],
     plans: [
       ['Ask first: what does the queen attack? Usually e5 and f7.', 'Vraag eerst: wat valt de dame aan? Meestal e5 en f7.'],
@@ -79,7 +79,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:O-O', '1:Bg4', 'v0:g6'],
   },
   {
-    id: 'petroff', name: ['Petroff', 'Petroff'], side: 'b', match: /Petrov/, first: /^e4 e5 Nf3 Nf6/, puzzles: 'opening',
+    id: 'petroff', name: ['Petroff Defence', 'Petroff'], side: 'b', families: ['petroff'], puzzles: 'opening',
     idea: ['Instead of protecting e5 you attack e4. Solid, as long as you take in the right order.', 'In plaats van e5 te dekken val je e4 aan. Stevig, zolang je in de goede volgorde slaat.'],
     plans: [
       ['After Nxe5 you first play d6. Only when the knight is gone do you take on e4.', 'Na Pxe5 speel je eerst d6. Pas als het paard weg is, sla je op e4.'],
@@ -98,7 +98,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:d6', '3:d5', 'v0:Qe7'],
   },
   {
-    id: 'frans', name: ['French Defence', 'Franse verdediging'], side: 'b', match: /French/, puzzles: 'French_Defense',
+    id: 'frans', name: ['French Defence', 'Franse verdediging'], side: 'b', families: ['french'], puzzles: 'French_Defense',
     idea: ['A tough pawn chain on e6 and d5. Then you attack White’s centre with c5.', 'Een taaie pionnenketen op e6 en d5. Daarna val je het witte centrum aan met c5.'],
     plans: [
       ['The pawn on d4 holds White’s chain together. Attack it with c5, Nc6 and Qb6.', 'Pion d4 houdt de witte keten bij elkaar. Val hem aan met c5, Pc6 en Db6.'],
@@ -116,7 +116,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:Qb6', '2:c5', 'v0:Bd7'],
   },
   {
-    id: 'siciliaans', name: ['Sicilian Defence', 'Siciliaans'], side: 'b', match: /Sicilian/, puzzles: 'Sicilian_Defense',
+    id: 'siciliaans', name: ['Sicilian Defence', 'Siciliaans'], side: 'b', families: ['sicilian'], puzzles: 'Sicilian_Defense',
     idea: ['With c5 you fight for d4 without making the position symmetrical. Sharp and full of chances.', 'Met c5 vecht je om d4 zonder de stelling gelijk te maken. Scherp en vol kansen.'],
     plans: [
       ['After the trade on d4 you have an open c-file. Put a rook on c8.', 'Na de ruil op d4 heb je een open c-lijn. Zet een toren op c8.'],
@@ -134,7 +134,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:Nf6', '1:d5', 'v0:g6'],
   },
   {
-    id: 'geweigerd', name: ['Queen’s Gambit Declined', 'Damegambiet geweigerd'], side: 'b', match: /Queens Gambit|Queens Pawn|London/, puzzles: 'Queens_Gambit_Declined',
+    id: 'geweigerd', name: ['Queen’s Gambit Declined', 'Damegambiet geweigerd'], side: 'b', families: ['queens-gambit-declined', 'queens-pawn', 'london'], puzzles: 'Queens_Gambit_Declined',
     idea: ['Solid against d4: you hold on to the d5 pawn and develop calmly.', 'Stevig tegen d4: je houdt pion d5 vast en ontwikkelt rustig.'],
     plans: [
       ['Hold on to d5 and finish your development. Then look for c5.', 'Houd d5 vast en maak je ontwikkeling af. Kijk daarna naar c5.'],
@@ -152,7 +152,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:Be7', '1:c5', 'v0:Nxd5'],
   },
   {
-    id: 'slavisch', name: ['Slav Defence', 'Slavisch'], side: 'b', match: /Slav/, first: /^d4 d5 c4 c6/, puzzles: 'opening',
+    id: 'slavisch', name: ['Slav Defence', 'Slavisch'], side: 'b', families: ['slav'], puzzles: 'opening',
     idea: ['Feels like the Caro-Kann: c6 supports d5 and your bishop on c8 stays free.', 'Voelt als de Caro-Kann: c6 steunt d5 en je loper op c8 blijft vrij.'],
     plans: [
       ['First Nf6, then the bishop to f5, and only then e6.', 'Eerst Pf6, dan de loper naar f5, en pas daarna e6.'],
@@ -170,7 +170,7 @@ export const BLACK: Opening[] = [
     quiz: ['0:Bf5', '2:hxg6', 'v0:Nf6'],
   },
   {
-    id: 'koningsindisch', name: ['King’s Indian', 'Konings-Indisch'], side: 'b', match: /Kings Indian|Indian Game/, puzzles: 'Kings_Indian_Defense',
+    id: 'koningsindisch', name: ['King’s Indian', 'Konings-Indisch'], side: 'b', families: ['kings-indian', 'indian'], puzzles: 'Kings_Indian_Defense',
     idea: ['Let White build the centre, then attack it with e5. A dynamic choice against d4.', 'Laat wit het centrum bouwen en val het daarna aan met e5. Een dynamische keuze tegen d4.'],
     plans: [
       ['Let White have the centre, castle, and then strike with e5 or c5.', 'Laat wit het centrum pakken, rokeer, en sla dan toe met e5 of c5.'],

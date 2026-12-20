@@ -46,7 +46,7 @@ export function PuzzleTrainer({ theme, side, first, children }: { theme: string;
   if (!puzzle) return (
     <div className="review">
       <div className="board-side"><div className="board placeholder">
-        {error ? <div className="notice"><p>{error}</p><div className="actions"><button onClick={next}>{t('Try again', 'Opnieuw proberen')}</button><a className="button" href="#/puzzels/fouten">{t('Practise my mistakes', 'Mijn fouten oefenen')}</a></div></div> : <p className="muted">{t('Loading puzzle…', 'Puzzel laden…')}</p>}
+        {error ? <div className="notice"><p>{error}</p><div className="actions"><button onClick={next}>{t('Try again', 'Opnieuw proberen')}</button><a className="button" href="#/puzzles/mistakes">{t('Practise my mistakes', 'Mijn fouten oefenen')}</a></div></div> : <p className="muted">{t('Loading puzzle…', 'Puzzel laden…')}</p>}
       </div></div>
       <section className="panel">{info}</section>
     </div>

@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Score } from './analysis'
 import { parseGame } from './chesscom'
-import { trainingFor } from './insights'
 import { evalOf, frames, goodEnough } from './lessons'
 import { itemsOf, OPENINGS, parseLine, playedIn, quizOf } from './openings'
 import { openingItems, problems } from './openings/check'
@@ -76,12 +75,8 @@ describe('herkennen in je eigen partijen', () => {
     const g = game(clocked, 'Caro-Kann-Defense')
     expect([playedIn(byId('carokann-zij'), g, 'ik'), playedIn(byId('carokann'), g, 'ik'), playedIn(byId('carokann-zij'), g, 'a')]).toEqual([true, true, false])
     expect(playedIn(byId('carokann-zij'), game('1. e4 c6 2. d4 d5 1-0', 'Caro-Kann-Defense'), 'ik')).toBe(false)
-    expect(playedIn(byId('tegen-petroff'), game('1. e4 e5 2. Nf3 Nf6 3. Bc4 Nc6 1-0', 'Italian-Game'), 'a')).toBe(true)
+    expect(playedIn(byId('tegen-petroff'), game('1. e4 e5 2. Nf3 Nf6 3. d3 1-0', 'Kings-Pawn-Opening-Kings-Knight-Variation'), 'a')).toBe(true)
     expect(playedIn(byId('vroege-dame'), game('1. e4 e5 2. Qh5 Nf6 3. Qxe5+ Be7 1-0', 'Kings-Pawn-Opening'), 'ik')).toBe(true)
-  })
-  it('stuurt vanuit Insights naar de preciezere opening', () => {
-    expect([trainingFor('Petrovs Defense', 'w'), trainingFor('Petrovs Defense', 'b'), trainingFor('Scandinavian Defense', 'w'), trainingFor('Caro Kann Defense', 'b'), trainingFor('Italian Game', 'w'), trainingFor('Kings Pawn Opening', 'b')])
-      .toEqual(['tegen-petroff', 'petroff', 'tegen-scandinavisch', 'carokann', 'italiaans', 'vroege-dame'])
   })
 })
 

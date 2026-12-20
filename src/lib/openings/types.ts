@@ -17,9 +17,9 @@ export interface Opening {
   name: Text
   side: Color
   idea: Text
-  /** Herkent deze opening in de namen die chess.com gebruikt. */
-  match: RegExp
-  /** Herkent deze opening aan de eerste zetten. Nodig waar de naam van chess.com te grof is. */
+  /** Welke openingen uit names.ts hierbij tellen. Insights gebruikt dezelfde, zodat de cijfers gelijk zijn. */
+  families: string[]
+  /** Alleen een deel daarvan, herkend aan de eerste zetten. */
   first?: RegExp
   /** Naam van de puzzelreeks op Lichess. 'opening' is een gemengde reeks. */
   puzzles: string

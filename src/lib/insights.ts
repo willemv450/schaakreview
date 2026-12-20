@@ -1,8 +1,10 @@
 import type { Color, Label } from './analysis'
-import { colorOf, hasOpening, resultOf, sides, type Game } from './chesscom'
+import { colorOf, resultOf, sides, type Game } from './chesscom'
 import { clockStats, type ClockStats } from './clock'
 import { averageAfter, positions, skills, type Average, type GameFacts, type Positions, type Skill } from './facts'
+import type { Text } from './i18n'
 import { OPENINGS } from './openings'
+import { familyName, familyOf, variantsOf, type Variant } from './openings/names'
 import type { Summary } from './store'
 
 /** Inzichten uit je bewaarde partijen. Alles wordt hier berekend; de pagina zet het alleen in woorden. */
@@ -37,8 +39,9 @@ export const strengthOf = (g: Game, username: string): Strength => {
   return d < -EQUAL_BAND ? 'lower' : d > EQUAL_BAND ? 'higher' : 'equal'
 }
 
+/** Eén opening met al zijn varianten samen, net als bij de lessen. */
 export interface OpeningRow {
-  name: string; color: Color; tally: Tally; training?: string
+  id: string; name: Text; color: Color; tally: Tally; training?: string; variants: Variant[]
   /** Alleen uit gereviewde partijen: je accuraatheid, en hoe je er na zet 10 voor staat (honderdsten van een pion, vanuit jou). */
   accuracy: Average | null; exit: Average | null
 }
@@ -48,7 +51,7 @@ export interface Reviewed { games: number; accuracy: number | null; perGame: Rec
 export type Pattern =
   | { kind: 'time'; losses: number; count: number }
   | { kind: 'mated'; losses: number; count: number }
-  | { kind: 'opening'; name: string; color: Color; tally: Tally; training?: string }
+  | { kind: 'opening'; name: Text; color: Color; tally: Tally; training?: string }
   | { kind: 'color'; color: Color; tally: Tally; other: Tally }
   | { kind: 'lower'; tally: Tally }
   | { kind: 'blunders'; games: number; perGame: number }
@@ -67,11 +70,11 @@ export interface Insights {
   patterns: Pattern[]
 }
 
-/** De training die bij een chess.com-opening hoort, voor jouw kleur. */
-export function trainingFor(name: string, color: Color) {
-  const fits = OPENINGS.filter((o) => o.side === color && o.match.test(name))
-  // Een opening met eigen beginzetten is preciezer dan de brede namen.
-  return (fits.find((o) => o.first) ?? fits[0])?.id
+/** De training die bij een opening hoort, voor jouw kleur. */
+export function trainingFor(family: string, color: Color) {
+  const fits = OPENINGS.filter((o) => o.side === color && !o.first && o.families.includes(family))
+  // Een training voor alleen deze opening is preciezer dan een brede.
+  return fits.sort((a, b) => a.families.length - b.families.length)[0]?.id
 }
 
 /** `facts` hoort bij de reviews; zie facts.ts. */
@@ -92,14 +95,14 @@ export function insights(games: Game[], summaries: Record<string, Summary>, user
   const lines = {} as Insights['lines']
   for (const c of ['w', 'b'] as Color[]) {
     const groups = new Map<string, Game[]>()
-    for (const g of mine(c)) if (hasOpening(g)) groups.set(g.opening, [...(groups.get(g.opening) ?? []), g])
-    const rows = [...groups].map(([name, list]): OpeningRow => {
+    for (const g of mine(c)) { const id = familyOf(g); if (id) groups.set(id, [...(groups.get(id) ?? []), g]) }
+    const rows = [...groups].map(([id, list]): OpeningRow => {
       const acc = accuracyOf(list)
       return {
-        name, color: c, tally: tally(list, username), training: trainingFor(name, c), exit: averageAfter(list, facts, username, 10),
+        id, name: familyName(id), color: c, tally: tally(list, username), training: trainingFor(id, c), variants: variantsOf(list), exit: averageAfter(list, facts, username, 10),
         accuracy: acc.length ? { value: acc.reduce((a, b) => a + b, 0) / acc.length, games: acc.length } : null,
       }
-    }).sort((a, b) => b.tally.games - a.tally.games || a.name.localeCompare(b.name))
+    }).sort((a, b) => b.tally.games - a.tally.games || a.id.localeCompare(b.id))
     openings[c] = rows.slice(0, 6)
     // Sterk en zwak is ten opzichte van je gemiddelde. Bij gelijke score weegt de opening met meer partijen zwaarder.
     const enough = rows.filter((r) => r.tally.games >= MIN_LINE)

@@ -17,13 +17,17 @@ export const prettySan = (san: string) => san.replace(/[KQRBN]/g, (c) => FIGURE[
 export function explain(m: ReviewMove, mine: boolean): string {
   const best = prettySan(m.bestSan)
   const won = m.scoreAfter.winner === m.color
+  const mate = mine ? t('You give checkmate!', 'Je zet schaakmat!') : t('Checkmate: your opponent wins.', 'Schaakmat: je tegenstander wint.')
   switch (m.label) {
-    case 'brilliant': return won ? t('Mate, and with a sacrifice too!', 'Mat, en nog met een offer ook!')
+    case 'brilliant': return won ? mine ? t('You give mate, and with a sacrifice too!', 'Je zet mat, en nog met een offer ook!') : t('Your opponent gives mate, and with a sacrifice too.', 'Je tegenstander zet mat, en nog met een offer ook.')
       : mine ? t('You give away material, and it works: the position stays good.', 'Je geeft materiaal weg, en het klopt: de stelling blijft goed.')
       : t('Your opponent gives away material, and it works: the position stays good.', 'Je tegenstander geeft materiaal weg, en het klopt: de stelling blijft goed.')
-    case 'great': return won ? t('Checkmate!', 'Schaakmat!') : t('The only move that holds the position. Every alternative was clearly worse.', 'De enige zet die de stelling overeind houdt. Elk alternatief was duidelijk slechter.')
-    case 'best': return won ? t('Checkmate!', 'Schaakmat!') : t('The best move in this position.', 'De beste zet in deze stelling.')
-    case 'good': return t(`Fine move. ${best} was slightly more accurate.`, `Prima zet. ${best} was net iets nauwkeuriger.`)
+    case 'great': return won ? mate : mine ? t('The only move that holds the position. Every alternative was clearly worse.', 'De enige zet die de stelling overeind houdt. Elk alternatief was duidelijk slechter.')
+      : t('Your opponent finds the only move that holds their position.', 'Je tegenstander vindt de enige zet die de stelling overeind houdt.')
+    case 'best': return won ? mate : mine ? t('The best move in this position.', 'De beste zet in deze stelling.')
+      : t('Your opponent finds the best move in this position.', 'Je tegenstander vindt de beste zet in deze stelling.')
+    case 'good': return mine ? t(`Fine move. ${best} was slightly more accurate.`, `Prima zet. ${best} was net iets nauwkeuriger.`)
+      : t(`A fine move by your opponent, although ${best} would have been slightly more accurate.`, `Een prima zet van je tegenstander, al was ${best} net iets nauwkeuriger geweest.`)
   }
   const why = reason(m, mine)?.text
   const before = Math.round(winFor(m.scoreBefore, m.color))
@@ -33,8 +37,11 @@ export function explain(m: ReviewMove, mine: boolean): string {
   const start = m.label !== 'miss' ? ''
     : mine ? t('Your opponent had just made a mistake, but it went unpunished. ', 'Je tegenstander maakte net een fout, maar die bleef onbestraft. ')
     : t('You had just made a mistake, but it went unpunished. ', 'Jij maakte net een fout, maar die bleef onbestraft. ')
-  return `${start}${why ?? chance} ${t(`${best} was better.`, `Beter was ${best}.`)}`
+  return `${start}${why ?? chance} ${better(best, mine)}`
 }
+
+/** Wie de betere zet had moeten spelen: jij of je tegenstander. */
+const better = (best: string, mine: boolean) => (mine ? t(`You should have played ${best}.`, `Jij had ${best} moeten spelen.`) : t(`Your opponent should have played ${best}.`, `Je tegenstander had ${best} moeten spelen.`))
 
 function reason(m: ReviewMove, mine: boolean): { text: string; threat?: Move } | null {
   const sign = m.color === 'w' ? 1 : -1
@@ -42,7 +49,8 @@ function reason(m: ReviewMove, mine: boolean): { text: string; threat?: Move } |
   const had = mateFor(m.scoreBefore)
   const now = mateFor(m.scoreAfter)
   const say = (text: string, threat?: Move) => ({ text, threat })
-  if (had > 0 && now <= 0) return say(had === 1 ? t('There was mate in one here.', 'Hier lag mat in één.') : t(`There was mate in ${had} here.`, `Hier lag mat in ${had}.`))
+  if (had > 0 && now <= 0) return say(mine ? (had === 1 ? t('You had mate in one here.', 'Jij had hier mat in één.') : t(`You had mate in ${had} here.`, `Jij had hier mat in ${had}.`))
+    : had === 1 ? t('Your opponent had mate in one here.', 'Je tegenstander had hier mat in één.') : t(`Your opponent had mate in ${had} here.`, `Je tegenstander had hier mat in ${had}.`))
   if (m.scoreAfter.winner && m.scoreAfter.winner !== m.color) return say(t('This is checkmate.', 'Dit is schaakmat.'))
   if (now < 0 && had >= 0) return say(mine ? t(`Now your opponent can mate in ${-now}.`, `Nu kan je tegenstander mat geven in ${-now}.`) : t(`Now you can mate in ${-now}.`, `Nu kun je mat geven in ${-now}.`))
   const threat = biggestWin(m.fenAfter)
@@ -81,12 +89,12 @@ export function reviewSay(m: ReviewMove, mine: boolean, doing?: { text: string; 
   const before = Math.round(winFor(m.scoreBefore, m.color))
   const after = Math.round(winFor(m.scoreAfter, m.color))
   const note = mine ? t(`Your winning chance ${before}% → ${after}%`, `Je winstkans ${before}% → ${after}%`)
-    : t(`Their winning chance ${before}% → ${after}%`, `Hun winstkans ${before}% → ${after}%`)
+    : t(`Your opponent’s winning chance ${before}% → ${after}%`, `Winstkans van je tegenstander ${before}% → ${after}%`)
   const first = why?.text ?? (m.label === 'miss'
     ? mine ? t('Your opponent had just made a mistake, but it went unpunished.', 'Je tegenstander maakte net een fout, maar die bleef onbestraft.')
       : t('You had just made a mistake, but it went unpunished.', 'Jij maakte net een fout, maar die bleef onbestraft.')
     : mine ? t('This makes your position clearly worse.', 'Hierdoor wordt je stelling duidelijk slechter.')
-      : t('This makes their position clearly worse.', 'Hierdoor wordt hun stelling duidelijk slechter.'))
+      : t('This makes your opponent’s position clearly worse.', 'Hierdoor wordt de stelling van je tegenstander duidelijk slechter.'))
   const threat: Shape[] = why?.threat ? [{ from: why.threat.from, to: why.threat.to, color: 'red' }, { from: why.threat.to, color: 'red' }] : []
-  return { text: `${first} ${t(`${best} was better.`, `Beter was ${best}.`)}`, note, marks: [...threat, ...bestArrow], queen: mine && why?.threat?.captured === 'q' }
+  return { text: `${first} ${better(best, mine)}`, note, marks: [...threat, ...bestArrow], queen: mine && why?.threat?.captured === 'q' }
 }

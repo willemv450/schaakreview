@@ -4,6 +4,7 @@ import { t, tr } from '../lib/i18n'
 import { getSummaries, type Settings, type Summary } from '../lib/store'
 import { Badge } from '../components/labels'
 import { useGames } from '../components/useGames'
+import { Side } from '../components/Side'
 
 export function GamesPage({ settings: { username } }: { settings: Settings }) {
   const { games, syncing, error, retry } = useGames(username)
@@ -40,7 +41,7 @@ export function GamesPage({ settings: { username } }: { settings: Settings }) {
         <h1>{t('My games', 'Mijn partijen')}</h1>
         <p className="muted" role="status">{syncing && username ? t('Fetching new games…', 'Nieuwe partijen ophalen…') : games ? t(`${games.length} games by ${username}`, `${games.length} partijen van ${username}`) : ''}</p>
       </div>
-      {!username && <div className="notice"><p>{t('First enter your chess.com username, or restore a backup.', 'Vul eerst je gebruikersnaam van chess.com in, of zet een back-up terug.')}</p><a className="button primary" href="#/instellingen">{t('Go to Settings', 'Naar Instellingen')}</a></div>}
+      {!username && <div className="notice"><p>{t('First enter your chess.com username, or restore a backup.', 'Vul eerst je gebruikersnaam van chess.com in, of zet een back-up terug.')}</p><a className="button primary" href="#/settings">{t('Go to Settings', 'Naar Instellingen')}</a></div>}
       {error && <div className="notice"><p>{error}</p><button onClick={retry}>{t('Try again', 'Opnieuw proberen')}</button></div>}
 
       {games && games.length > 0 && <>
@@ -71,9 +72,9 @@ export function GamesPage({ settings: { username } }: { settings: Settings }) {
             const s = summaries[g.id]
             return (
               <li key={g.id}>
-                <a href={`#/partij/${g.id}`} className={r}>
+                <a href={`#/game/${g.id}`} className={r}>
                   <span className="outcome">{tr(RESULT[r])}<small>{endReason(g)}</small></span>
-                  <span className="opponent"><span><i className={`side ${color}`} title={color === 'w' ? t('You had White', 'Jij had wit') : t('You had Black', 'Jij had zwart')} /> <b>{them.name}</b> <span className="muted">{them.rating}</span></span><small>{openingOf(g)}</small></span>
+                  <span className="opponent"><span><Side color={color === 'w' ? 'b' : 'w'} title={color === 'w' ? t('Your opponent had Black', 'Je tegenstander had zwart') : t('Your opponent had White', 'Je tegenstander had wit')} /> <b>{them.name}</b> <span className="muted">{them.rating}</span></span><small>{openingOf(g)}</small></span>
                   <span className="when">{speedName(g.timeClass)}<small>{day.format(g.endTime)}</small></span>
                   <span className="verdict">
                     {s ? <><b>{s.accuracy[color]?.toFixed(1) ?? '–'}%</b><small>{(['brilliant', 'great', 'blunder'] as const).filter((l) => s.counts[color][l]).map((l) => <span key={l}><Badge label={l} /> {s.counts[color][l]}</span>)}</small></> : <span className="cta">{t('Review', 'Review')}</span>}

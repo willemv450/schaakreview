@@ -15,6 +15,7 @@ import { saying, type Mood } from '../lib/tyrone'
 import { Board } from './Board'
 import { Icon } from './Icon'
 import { Coach, type Tone } from './Tyrone'
+import { endgameHref } from '../lib/routes'
 
 /** Wat er met een vraag gebeurd is. `right` telt voor de quizscore. */
 interface Answer { right: boolean; shown?: boolean; picked?: number; also?: string }
@@ -210,11 +211,11 @@ export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }:
           <div className="actions">
             {finished ? <>
               {after}
-              {!after && next && <a className="button primary" href={`#/lessen/${next.category}/${next.id}`}>{t('Next lesson', 'Volgende les')}: {tr(next.name)}</a>}
-              {!after && lesson.theme && <a className="button" href={`#/lessen/puzzels/${lesson.theme}`}>{t('Practise with puzzles', 'Oefen met puzzels')}</a>}
+              {!after && next && <a className="button primary" href={`#/lessons/${next.category}/${next.id}`}>{t('Next lesson', 'Volgende les')}: {tr(next.name)}</a>}
+              {!after && lesson.theme && <a className="button" href={`#/lessons/puzzles/${lesson.theme}`}>{t('Practise with puzzles', 'Oefen met puzzels')}</a>}
               <button onClick={again}>{t('Do it again', 'Nog een keer')}</button>
               {!after && (back ? <a className="button primary" href={back.href}>{back.name}</a>
-                : <a className="button" href={`#/lessen/${lesson.category}`}>{t('Back to', 'Terug naar')} {tr(CATEGORIES.find(([c]) => c === lesson.category)![1])}</a>)}
+                : <a className="button" href={`#/lessons/${lesson.category}`}>{t('Back to', 'Terug naar')} {tr(CATEGORIES.find(([c]) => c === lesson.category)![1])}</a>)}
             </> : miss && !checking ? <>
               <button key="retry" className="primary" autoFocus onClick={retry}>{t('Try again', 'Probeer opnieuw')}</button>
               <button onClick={reveal}>{t('Show the move', 'Toon de zet')}</button>
@@ -227,7 +228,7 @@ export function LessonPlayer({ lesson, startAt = 0, next, back, after, onDone }:
           </div>
           {finished && !after && lesson.practice && <div className="practice">
             <b>{t('Practise this against the computer', 'Oefen dit tegen de computer')}</b>
-            <ul>{ENDGAMES.filter((e) => lesson.practice!.includes(e.id)).map((e) => <li key={e.id}><a href={`#/training/eindspel/${e.id}`}>{tr(e.name)}</a></li>)}</ul>
+            <ul>{ENDGAMES.filter((e) => lesson.practice!.includes(e.id)).map((e) => <li key={e.id}><a href={endgameHref(e.id)}>{tr(e.name)}</a></li>)}</ul>
           </div>}
         </div>
       </section>

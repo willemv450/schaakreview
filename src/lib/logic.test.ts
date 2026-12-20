@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { classify, gameAccuracy, scoreText, whiteWin, type ClassifyInput, type PositionEval, type Score } from './analysis'
+import { classify, gameAccuracy, LABELS, scoreText, whiteWin, type ClassifyInput, type PositionEval, type Score } from './analysis'
 import { engineCount } from './engine'
 import { explain, prettySan, reviewSay } from './explain'
 import { setLang } from './i18n'
@@ -95,14 +95,14 @@ describe('review', () => {
       evalOf({ kind: 'mate', value: -1 }, 'd8h4', cp(-100)), evalOf(mate),
     ])
     expect(r.moves[2].label).toBe('blunder')
-    expect(explain(r.moves[2], true)).toBe('Now your opponent can mate in 1. d4 was better.')
-    expect(explain(r.moves[2], false)).toBe('Now you can mate in 1. d4 was better.')
+    expect(explain(r.moves[2], true)).toBe('Now your opponent can mate in 1. You should have played d4.')
+    expect(explain(r.moves[2], false)).toBe('Now you can mate in 1. Your opponent should have played d4.')
     expect(r.moves[3].label).toBe('great')
-    expect(explain(r.moves[3], false)).toBe('Checkmate!')
+    expect([explain(r.moves[3], false), explain(r.moves[3], true)]).toEqual(['Checkmate: your opponent wins.', 'You give checkmate!'])
     setLang('nl')
-    expect(explain(r.moves[2], true)).toBe('Nu kan je tegenstander mat geven in 1. Beter was d4.')
-    expect(explain(r.moves[2], false)).toBe('Nu kun je mat geven in 1. Beter was d4.')
-    expect(explain(r.moves[3], false)).toBe('Schaakmat!')
+    expect(explain(r.moves[2], true)).toBe('Nu kan je tegenstander mat geven in 1. Jij had d4 moeten spelen.')
+    expect(explain(r.moves[2], false)).toBe('Nu kun je mat geven in 1. Je tegenstander had d4 moeten spelen.')
+    expect(explain(r.moves[3], false)).toBe('Schaakmat: je tegenstander wint.')
     setLang('en')
     expect(r.accuracy.b!).toBeGreaterThan(r.accuracy.w!)
   })
@@ -125,13 +125,28 @@ describe('review', () => {
     c.move('Bf6')
     const r = buildReview('x', c.history({ verbose: true }), [evalOf(cp(200), 'e1f1', cp(190)), evalOf(cp(-200), 'a7a6')])
     const said = reviewSay(r.moves[0], true)
-    expect(said.text).toBe('Now your opponent can win the bishop on f6 with gxf6. ♚︎f1 was better.')
+    expect(said.text).toBe('Now your opponent can win the bishop on f6 with gxf6. You should have played ♚︎f1.')
     expect(said.text.split(/[.!?] /).length).toBeLessThanOrEqual(2)
     expect(said.note).toMatch(/^Your winning chance \d+% → \d+%$/)
     expect(said.marks).toEqual([{ from: 'g7', to: 'f6', color: 'red' }, { from: 'f6', color: 'red' }, { from: 'e1', to: 'f1', color: 'green' }])
     expect(said.queen).toBe(false)
     setLang('nl')
-    expect(reviewSay(r.moves[0], true).text).toBe('Nu kan je tegenstander de loper op f6 winnen met gxf6. Beter was ♚︎f1.')
+    expect(reviewSay(r.moves[0], true).text).toBe('Nu kan je tegenstander de loper op f6 winnen met gxf6. Jij had ♚︎f1 moeten spelen.')
+    setLang('en')
+  })
+  it('zegt bij een zet van je tegenstander altijd dat het over je tegenstander gaat', () => {
+    const c = new Chess('4k3/p5p1/8/8/7B/8/8/4K3 w - - 0 1')
+    c.move('Bf6')
+    const m = buildReview('x', c.history({ verbose: true }), [evalOf(cp(200), 'e1f1', cp(190)), evalOf(cp(-200), 'a7a6')]).moves[0]
+    const said = reviewSay(m, false)
+    expect(said.text).toBe('Now you can win the bishop on f6 with gxf6. Your opponent should have played ♚︎f1.')
+    expect(said.note).toMatch(/^Your opponent’s winning chance \d+% → \d+%$/)
+    for (const label of LABELS) {
+      expect([label, /[Yy]our opponent|opponent’s/.test(reviewSay({ ...m, label }, false).text)]).toEqual([label, true])
+      expect([label, / was (better|slightly)/.test(reviewSay({ ...m, label }, false).text)]).toEqual([label, false])
+    }
+    setLang('nl')
+    for (const label of LABELS) expect([label, /[Jj]e tegenstander/.test(reviewSay({ ...m, label }, false).text)]).toEqual([label, true])
     setLang('en')
   })
   it('ziet pat als gelijkspel', () => {

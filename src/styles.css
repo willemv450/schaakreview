@@ -120,6 +120,9 @@ progress::-moz-progress-bar { background: var(--accent); }
 .opening-rows, .loss-rows, .patterns ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
 .opening-rows li { display: grid; gap: .35rem; }
 .opening-rows a { font-size: .9rem; justify-self: start; }
+.variants summary { cursor: pointer; color: var(--accent); font-size: .9rem; min-height: 44px; display: flex; align-items: center; }
+.variants ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; font-size: .9rem; color: var(--muted); }
+.variants li { display: flex; justify-content: space-between; gap: 1rem; }
 .loss-rows li { display: grid; grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr) 2.5rem 3rem; align-items: center; gap: .75rem; }
 .loss-rows li > b, .loss-rows li > .muted { text-align: right; }
 .loss-rows.per-game li { grid-template-columns: minmax(0, 1fr) 3rem 5.5rem; }
@@ -195,8 +198,8 @@ i.win { background: var(--win); } i.draw { background: var(--draw); } i.loss { b
 .verdict small { display: flex; gap: .5rem; justify-content: flex-end; align-items: center; margin-top: .15rem; }
 .cta { color: var(--accent); font-weight: 600; }
 .more { margin: 1.25rem auto 0; display: flex; }
-.side { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--muted); flex: none; }
-.side.w { background: #f2f3ee; } .side.b { background: #0b0d0e; }
+.side { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--muted); flex: none; vertical-align: -6px; }
+.side.w { background: #f2f3ee; color: #14181b; } .side.b { background: #0b0d0e; color: #f2f3ee; }
 .badge { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; color: #14181b; font-size: .72rem; font-weight: 800; line-height: 1; flex: none; }
 
 /* Bord naast paneel */

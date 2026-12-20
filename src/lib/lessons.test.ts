@@ -42,7 +42,7 @@ describe('lessen', () => {
       if (q.options) expect(q.options[q.right!]).toBeDefined()
     }
     if (l.category === 'tactics') expect(THEMES.map(([id]) => id)).toContain(l.theme)
-    if (l.theme) expect([...THEMES, ...SETS.middenspel, ...SETS.eindspel].map(([id]) => id)).toContain(l.theme)
+    if (l.theme) expect([...THEMES, ...SETS.middlegame, ...SETS.endgame].map(([id]) => id)).toContain(l.theme)
   })
   it('laten het goede antwoord niet steeds op dezelfde plek staan', () => {
     const at = LESSONS.flatMap((l) => l.quiz.flatMap((q) => (q.options ? [q.right!] : [])))

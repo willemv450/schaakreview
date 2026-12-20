@@ -9,6 +9,7 @@ import { applyUci } from '../lib/review'
 import { play, playMove } from '../lib/sound'
 import { recordPracticed, recordProgress } from '../lib/store'
 import { Board } from './Board'
+import { Side } from './Side'
 
 type Phase = 'mine' | 'waiting' | 'failed' | 'done'
 const GOAL: Record<Endgame['goal'], Text> = { mate: ['Give mate.', 'Zet mat.'], promotion: ['Promote your pawn.', 'Laat je pion promoveren.'], draw: [`Hold out for ${HOLD} moves and make a draw.`, `Houd ${HOLD} zetten stand en maak remise.`] }
@@ -105,11 +106,11 @@ export function EndgameTrainer({ endgame, side, after, onDone }: { endgame: Endg
       </section>
       <section className="panel">
         <div className={`comment ${phase === 'done' ? 'ok' : phase === 'failed' ? 'bad' : ''}`} aria-live="polite">
-          <p className="verdict-line"><i className={`side ${side}`} /> <b>{tr(GOAL[endgame.goal])}</b></p>
+          <p className="verdict-line"><Side color={side} /> <b>{tr(GOAL[endgame.goal])}</b></p>
           <p>{message || (state.moves ? t(`${state.moves} ${state.moves === 1 ? 'move' : 'moves'} played.`, `${state.moves} ${state.moves === 1 ? 'zet' : 'zetten'} gespeeld.`)
             : side === 'w' ? t('You play White and it is your move.', 'Jij speelt wit en bent aan zet.') : t('You play Black and it is your move.', 'Jij speelt zwart en bent aan zet.'))}</p>
           <div className="actions">
-            {phase === 'done' ? <>{after}<button className={after ? '' : 'primary'} autoFocus={!after} onClick={reset}>{t('Once more', 'Nog een keer')}</button>{!after && <a className="button" href="#/training/eindspel">{t('Another endgame', 'Ander eindspel')}</a>}</> : <>
+            {phase === 'done' ? <>{after}<button className={after ? '' : 'primary'} autoFocus={!after} onClick={reset}>{t('Once more', 'Nog een keer')}</button>{!after && <a className="button" href="#/training/endgame">{t('Another endgame', 'Ander eindspel')}</a>}</> : <>
               <button onClick={showHint} disabled={phase !== 'mine' || !!hint}>{t('Show a good move', 'Toon een goede zet')}</button>
               <button onClick={reset} disabled={!state.moves}>{t('Restart', 'Opnieuw')}</button>
             </>}

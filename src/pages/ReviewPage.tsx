@@ -13,6 +13,7 @@ import { EvalGraph } from '../components/EvalGraph'
 import { Badge, labelName } from '../components/labels'
 import { Coach, type Tone } from '../components/Tyrone'
 import { reviewMood, saying, type Mood, type Moment } from '../lib/tyrone'
+import { Side } from '../components/Side'
 
 async function findGame(id: string, username: string, signal: AbortSignal): Promise<Game> {
   const find = (g: Game[]) => g.find((x) => x.id === id)
@@ -50,7 +51,7 @@ export function ReviewPage({ id, startPly, settings: { username, depth } }: { id
     return () => ctrl.abort()
   }, [id, username, depth, attempt])
 
-  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/partijen">{t('Back to your games', 'Terug naar je partijen')}</a></div> : <p className="muted">{t('Loading game…', 'Partij laden…')}</p>}</div>
+  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/games">{t('Back to your games', 'Terug naar je partijen')}</a></div> : <p className="muted">{t('Loading game…', 'Partij laden…')}</p>}</div>
   return <Viewer {...{ game, review, progress, error, username, startPly }} redo={() => { setReview(null); setAttempt((n) => n + 1) }} />
 }
 
@@ -129,7 +130,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
     // De klok van een speler verandert alleen bij diens eigen zetten.
     let k = ply - 1
     if (k >= 0 && moves[k].color !== c) k--
-    return <div className="player"><i className={`side ${c}`} /><b>{p.name}</b><span className="muted">{p.rating}</span>{times[k] && <time>{times[k]}</time>}</div>
+    return <div className="player"><Side color={c} title={c === 'w' ? t('White', 'Wit') : t('Black', 'Zwart')} /><b>{p.name}</b><span className="muted">{p.rating}</span>{times[k] && <time>{times[k]}</time>}</div>
   }
   const step = (icon: keyof typeof ICON, label: string, target: number, disabled: boolean) =>
     <button onClick={() => go(target)} disabled={disabled} aria-label={label}>{ICON[icon]}{'︎'}</button>
@@ -174,7 +175,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
                 <p>{t('Step through with the arrow keys or click a move.', 'Blader met de pijltjestoetsen of klik op een zet.')}</p></Coach>}
             <div className="actions">
               {nextMistake && <button className="primary" onClick={() => go(nextMistake)}>{nextMistake === mistakes[0] ? t('To your first mistake', 'Naar je eerste fout') : t('Your next mistake', 'Volgende fout van jou')}</button>}
-              {mistakes.length > 0 && <a className="button" href={`#/puzzels/fouten/${game.id}`}>{t('Practise these mistakes', 'Oefen deze fouten')}</a>}
+              {mistakes.length > 0 && <a className="button" href={`#/puzzles/mistakes/${game.id}`}>{t('Practise these mistakes', 'Oefen deze fouten')}</a>}
             </div>
           </div>
           <EvalGraph review={review} ply={ply} onSelect={go} />

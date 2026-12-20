@@ -1,6 +1,7 @@
 import { get, set } from 'idb-keyval'
 import type { Color } from './analysis'
 import { locale, t, tr, type Text } from './i18n'
+import { isUnknown, prettyOpening } from './openings/names'
 
 export interface Player { name: string; rating: number; result: string }
 export interface Game {
@@ -33,9 +34,7 @@ export function endReason(g: Game): string {
 
 /** Oude partijen zijn bewaard met deze Nederlandse naam; die wordt bij het tonen vertaald. */
 const UNKNOWN = 'Onbekende opening'
-/** Chess.com noemt een opening zonder naam soms letterlijk "Undefined". */
-export const hasOpening = (g: Game) => !!g.opening && g.opening !== UNKNOWN && g.opening !== 'Undefined'
-export const openingOf = (g: Game) => (hasOpening(g) ? g.opening : t('Unknown opening', UNKNOWN))
+export const openingOf = (g: Game) => (isUnknown(g.opening) ? t('Unknown opening', UNKNOWN) : prettyOpening(g.opening))
 
 export function openingName(url?: string): string {
   const slug = decodeURIComponent(url?.split('/openings/')[1] ?? '')

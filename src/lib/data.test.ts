@@ -75,7 +75,7 @@ describe('puzzels', () => {
     }
   })
   it('heeft genoeg puzzels voor elk onderdeel van de site, met beide kleuren', () => {
-    const themes = [...THEMES, ...SETS.middenspel, ...SETS.eindspel].map(([t]) => t).filter((t) => t !== 'mix')
+    const themes = [...THEMES, ...SETS.middlegame, ...SETS.endgame].map(([t]) => t).filter((t) => t !== 'mix')
     for (const t of themes) for (const c of ['w', 'b']) expect(library.filter((p) => p.side === c && p.themes.includes(t)).length, t + c).toBeGreaterThan(150)
     for (const o of OPENINGS) expect(library.filter((p) => p.side === o.side && p.themes.includes(o.puzzles)).length, o.id).toBeGreaterThan(150)
   })
