@@ -1,9 +1,14 @@
-/** Alle geluiden worden hier zelf gemaakt, er zijn geen geluidsbestanden nodig. */
+/** De geluiden van het bord worden hier zelf gemaakt. Alleen de stem van Tyrone komt uit bestanden, zie `speak`. */
 export type Sound = 'move' | 'capture' | 'castle' | 'check' | 'promote' | 'end' | 'right' | 'wrong'
 
 let context: AudioContext | null = null
 let enabled = true
-export const setSoundEnabled = (on: boolean) => { enabled = on }
+/** De zin die Tyrone nu uitspreekt. */
+let talking: AudioBufferSourceNode | null = null
+export const setSoundEnabled = (on: boolean) => {
+  enabled = on
+  if (!on) talking?.stop()
+}
 
 export function soundFor(san: string): Sound {
   if (san.includes('#')) return 'end'
@@ -56,13 +61,58 @@ const PLAY: Record<Sound, (ac: AudioContext, t: number) => void> = {
   wrong: (ac, t) => { tone(ac, t, 196, 0.14, 0.18); tone(ac, t + 0.1, 156, 0.24, 0.18) },
 }
 
+function awake(): AudioContext {
+  context ??= new AudioContext()
+  // iOS zet geluid na een telefoontje of vergrendeling op 'interrupted'.
+  if (context.state !== 'running') void context.resume()
+  return context
+}
+
 export function play(sound: Sound, delay = 0) {
   if (!enabled) return
   try {
-    context ??= new AudioContext()
-    // iOS zet geluid na een telefoontje of vergrendeling op 'interrupted'.
-    if (context.state !== 'running') void context.resume()
-    PLAY[sound](context, context.currentTime + delay)
+    const ac = awake()
+    PLAY[sound](ac, ac.currentTime + delay)
   } catch { /* Geen geluidsapparaat: de site werkt gewoon door. */ }
 }
 export const playMove = (san: string) => play(soundFor(san))
+
+/** Een browser laat pas geluid toe na een tik of toets. Tyrone praat vanzelf, dus zetten we het geluid bij elke tik vast klaar. */
+export function wakeSound() {
+  if (!enabled) return
+  try { awake() } catch { /* Geen geluidsapparaat: de site werkt gewoon door. */ }
+}
+
+const recordings = new Map<string, Promise<AudioBuffer>>()
+function recording(ac: AudioContext, url: string) {
+  const known = recordings.get(url)
+  if (known) return known
+  const loading = fetch(url).then((r) => {
+    if (!r.ok) throw new Error(url)
+    return r.arrayBuffer()
+  }).then((data) => ac.decodeAudioData(data))
+  recordings.set(url, loading)
+  loading.catch(() => recordings.delete(url))
+  return loading
+}
+
+/**
+ * Speelt een ingesproken zin af en geeft een functie terug die hem stopt. `onStart`: hij is echt begonnen.
+ * Is er nog niet getikt, dan wacht de zin op de eerste tik.
+ */
+export function speak(file: string, onStart?: () => void): () => void {
+  let source: AudioBufferSourceNode | null = null, gone = false
+  const begin = async () => {
+    const ac = awake()
+    const buffer = await recording(ac, `${import.meta.env.BASE_URL}${file}`)
+    if (gone || !enabled) return
+    source = new AudioBufferSourceNode(ac, { buffer })
+    source.connect(ac.destination)
+    source.start()
+    talking = source
+    onStart?.()
+  }
+  // Geen geluidsapparaat of geen internet: de zin staat ook gewoon in het wolkje.
+  if (enabled) begin().catch(() => {})
+  return () => { gone = true; source?.stop() }
+}

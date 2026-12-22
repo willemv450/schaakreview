@@ -29,6 +29,7 @@ Openingen staan in `src/lib/openings/`: zetten achter elkaar, met uitleg tussen 
 - Verder spelen tegen Stockfish: `src/lib/play.ts` bevat de vijf sterktes, `src/components/PlayOut.tsx` het scherm.
 - Puzzle Rush (`#/puzzles/rush`): `src/lib/rush.ts` bevat de regels, het record staat onder `puzzleRush` en gaat mee in de back-up.
 - Coach Tyrone: zijn gezichten en het wolkje staan in `src/components/Tyrone.tsx`, zijn vaste uitspraken in `src/lib/tyrone.ts` (alleen grapjes, nooit schaakinhoud; uit te zetten bij Settings). Die staan in het groene wolkje, los van de schaakuitleg, en beginnen met een Jamaicaanse uitdrukking. De hintstappen staan in `src/lib/hints.ts`.
+- De stem van Tyrone: opnames staan in `public/voice`. Een zin toevoegen: zet het mp3-bestand daar neer en zet de Engelse tekst met de bestandsnaam bij `VOICES` in `src/lib/tyrone.ts`. `npm test` controleert of tekst en bestand bij elkaar horen.
 - Training van vandaag (`#/training/today`): de keuzeregels, de reeks en de uitleg staan in `src/lib/daily.ts`. Vaste regels, geen AI; zonder genoeg gegevens zijn het algemene oefeningen.
 - Insights (`#/insights`): berekend in `src/lib/insights.ts`, alleen uit de partijen en reviews in je browser. Een sterk of zwak punt pas vanaf 10 partijen. De klok komt uit `src/lib/clock.ts`, de cijfers per review en de vaardigheden uit `src/lib/facts.ts`, en meer partijen tegelijk reviewen uit `src/lib/batch.ts`.
 
@@ -40,7 +41,7 @@ De site draait op GitHub Pages. Elke wijziging op de branch `main` wordt automat
 De naam van je chess.com-account vul je in bij Instellingen. Een standaardnaam voor alleen deze computer kan in `.env.local` met `VITE_USERNAME=`.
 
 ## Licentie
-GPL-3.0-or-later, zie `LICENSE`. De schaakstukken zijn van Colin M.L. Burnett (Cburnett, GPLv2 of later). Stockfish 18 lite (GPLv3) staat in `public/engine`, met de broncode op https://github.com/nmrugg/stockfish.js. De licenties van de andere onderdelen staan in `public/licenties.txt`.
+GPL-3.0-or-later, zie `LICENSE`. De schaakstukken zijn van Colin M.L. Burnett (Cburnett, GPLv2 of later). Stockfish 18 lite (GPLv3) staat in `public/engine`, met de broncode op https://github.com/nmrugg/stockfish.js. De stem van Coach Tyrone in `public/voice` is gemaakt met [elevenlabs.io](https://elevenlabs.io) (gratis abonnement, niet commercieel) en valt niet onder de GPL. De licenties van de andere onderdelen staan in `public/licenties.txt`.
 
 ## Gebruikt
 Partijen: openbare API van chess.com. Puzzels en eindspeldatabase: Lichess. Engine: Stockfish 18 lite. Bord: chessground.

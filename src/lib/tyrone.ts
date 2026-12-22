@@ -101,6 +101,17 @@ export const SAYINGS: Record<Moment, Text[]> = {
   ],
 }
 
+/**
+ * Ingesproken zinnen: de Engelse tekst van hierboven, met de naam van het bestand in public/voice.
+ * Een zin zonder opname, en elke Nederlandse zin, blijft alleen tekst.
+ */
+export const VOICES: Record<string, string> = {
+  'Wah gwaan! Your pieces were already asking for you.': 'wah-gwaan-pieces',
+  'Mi deh yah. The board is ready, so no excuses.': 'mi-deh-yah-board',
+  'One one coco full basket. Step by step, just like a pawn.': 'one-one-coco-pawn',
+}
+export const voiceOf = (says?: string | null) => (says && VOICES[says] ? `voice/${VOICES[says]}.mp3` : null)
+
 let jokes = true
 /** Staat uit als je in Settings de grapjes uitzet. Dan zegt Tyrone alleen nog de zakelijke uitleg. */
 export const setJokes = (on: boolean) => { jokes = on }

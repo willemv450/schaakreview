@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Icon, type IconName } from './components/Icon'
 import { setLang, t, tr, type Text } from './lib/i18n'
 import { setJokes } from './lib/tyrone'
-import { play, setSoundEnabled } from './lib/sound'
+import { play, setSoundEnabled, wakeSound } from './lib/sound'
 import { dayOf } from './lib/daily'
 import { modernHash, readHash } from './lib/routes'
 import { boardTheme, DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
@@ -50,6 +50,11 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onShow)
   }, [])
   useEffect(() => { if (settings) setSoundEnabled(settings.sound) }, [settings])
+  useEffect(() => {
+    addEventListener('click', wakeSound)
+    addEventListener('keydown', wakeSound)
+    return () => { removeEventListener('click', wakeSound); removeEventListener('keydown', wakeSound) }
+  }, [])
 
   const change = (s: Settings) => { setSettings(s); saveSettings(s) }
   // Wachten op de instellingen, zodat de site niet eerst in de verkeerde taal verschijnt.

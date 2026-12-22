@@ -61,12 +61,13 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
       </fieldset>
       <fieldset>
         <legend>{t('Sound', 'Geluid')}</legend>
-        <label className="option"><input type="checkbox" checked={settings.sound} onChange={(e) => { const sound = e.target.checked; setSoundEnabled(sound); play('move'); onChange({ ...settings, sound }) }} /><span><b>{t('Sound for moves and puzzles', 'Geluid bij zetten en puzzels')}</b></span></label>
+        <label className="option"><input type="checkbox" checked={settings.sound} onChange={(e) => { const sound = e.target.checked; setSoundEnabled(sound); play('move'); onChange({ ...settings, sound }) }} /><span><b>{t('Sound for moves, puzzles and Tyrone’s voice', 'Geluid bij zetten, puzzels en de stem van Tyrone')}</b></span></label>
       </fieldset>
       <fieldset>
         <legend>{t('Coach Tyrone', 'Coach Tyrone')}</legend>
         <label className="option"><input type="checkbox" checked={settings.jokes} onChange={(e) => onChange({ ...settings, jokes: e.target.checked })} /><span><b>{t('Jokes', 'Grapjes')}</b>
           <small>{t('What Tyrone says in his green bubble. Off: only the chess explanation.', 'Wat Tyrone zegt in zijn groene wolkje. Uit: alleen de schaakuitleg.')}</small></span></label>
+        <p className="muted">{t('Some English lines are spoken. Voice made with', 'Een paar Engelse zinnen zijn ingesproken. Stem gemaakt met')} <a href="https://elevenlabs.io" target="_blank" rel="noreferrer">elevenlabs.io</a>.</p>
       </fieldset>
       <section>
         <h2>{t('Backup', 'Back-up')}</h2>

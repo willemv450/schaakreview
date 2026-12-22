@@ -2,6 +2,7 @@ Chess Review (Schaakreview) valt onder de GPL-3.0-or-later. Deze onderdelen zitt
 
 Stockfish 18 lite: GPLv3, zie engine/Copying.txt. Broncode: https://github.com/nmrugg/stockfish.js
 Puzzels: database.lichess.org, CC0.
+Stem van Coach Tyrone (map voice): gemaakt met elevenlabs.io, gratis abonnement, niet voor commercieel gebruik. Valt niet onder de GPL.
 Schaakstukken (Cburnett): Colin M.L. Burnett, GPLv2 of later. Bron: https://en.wikipedia.org/wiki/User:Cburnett
 
 ======================================================================

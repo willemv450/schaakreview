@@ -78,7 +78,7 @@ describe('vertalingen', () => {
 describe('schermen', () => {
   const dirs = ['src/components', 'src/pages', 'src']
   const files = dirs.flatMap((d) => readdirSync(d).filter((f) => f.endsWith('.tsx')).map((f) => `${d}/${f}`))
-  const ALLOWED = /^(Chess Review|chess\.com|Stockfish|Lichess|English|Nederlands|[\d\s.,:%×+–-]*)$/
+  const ALLOWED = /^(Chess Review|chess\.com|Stockfish|Lichess|elevenlabs\.io|English|Nederlands|[\d\s.,:%×+–-]*)$/
 
   it.each(files)('%s heeft geen onvertaalde tekst', (file) => {
     const code = readFileSync(file, 'utf8').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')

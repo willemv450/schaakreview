@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../lib/i18n'
-import type { Mood } from '../lib/tyrone'
+import { speak } from '../lib/sound'
+import { voiceOf, type Mood } from '../lib/tyrone'
 
 const SKIN = '#fbdcc2', SHADE = '#ecbd9d', BLUSH = '#f29a8c', HAIR = '#ebc766', HAIR_LIGHT = '#f8e3a0', HAIR_DARK = '#c99f45', BROW = '#a87f33'
 const INK = '#2f2622', IRIS = '#4a7f9c', MOUTH = '#7a2f2c', TONGUE = '#e0766f', SWEATER = '#3f7d62', SPARK = '#ffd75e', DROP = '#9fd3ef'
@@ -136,9 +137,15 @@ export type Tone = '' | 'ok' | 'bad'
 /**
  * Tyrone met twee vakken. In het groene wolkje (`says`) alleen zijn eigen woorden, daaronder los de schaakuitleg:
  * eerst de kop (het oordeel of het idee), dan hooguit twee zinnen uitleg en het oordeel van Stockfish als klein label.
- * Zegt hij niets, dan staat de uitleg naast hem.
+ * Zegt hij niets, dan staat de uitleg naast hem. Is de zin ingesproken, dan hoor je hem ook.
  */
 export function Coach({ mood, says, title, tag, note, tone = '', children }: { mood: Mood; says?: string | null; title?: ReactNode; tag?: string | null; note?: string; tone?: Tone; children?: ReactNode }) {
+  // Blader je in de review terug naar het begin, dan zegt hij dezelfde zin niet nog eens.
+  const heard = useRef<string | null>(null)
+  const voice = voiceOf(says)
+  useEffect(() => {
+    if (voice && heard.current !== voice) return speak(voice, () => { heard.current = voice })
+  }, [voice])
   return (
     <div className={`coach ${tone}`} aria-live="polite">
       <Avatar mood={mood} />
