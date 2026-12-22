@@ -1,25 +1,31 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setSoundEnabled, speak } from './sound'
 import { SAYINGS, VOICES, voiceOf } from './tyrone'
 
 describe('ingesproken zinnen van Tyrone', () => {
-  it('horen bij een Engelse zin die hij echt zegt', () => {
-    const english = Object.values(SAYINGS).flat().map(([en]) => en)
-    expect(Object.keys(VOICES).filter((s) => !english.includes(s))).toEqual([])
+  const english = Object.values(SAYINGS).flat().map(([en]) => en)
+  it('horen bij een Engelse zin die hij echt zegt, en elke Engelse zin is ingesproken', () => {
+    expect(Object.keys(VOICES).sort()).toEqual([...english].sort())
   })
   it('hebben elk een eigen bestand, en er ligt geen bestand ongebruikt', () => {
     const files = Object.values(VOICES).map((name) => `${name}.mp3`)
     expect(new Set(files).size).toBe(files.length)
     expect(readdirSync('public/voice').sort()).toEqual(files.sort())
-    expect(existsSync('public/voice/wah-gwaan-pieces.mp3')).toBe(true)
   })
-  it('klinken alleen bij precies die tekst, dus niet bij de Nederlandse zin of een zin zonder opname', () => {
-    expect(voiceOf('Wah gwaan! Your pieces were already asking for you.')).toBe('voice/wah-gwaan-pieces.mp3')
-    expect(voiceOf('Big up yuhself! Did you really just do that?')).toBe('voice/big-up-yuhself-really.mp3')
-    expect(voiceOf('Bwoy… even the pawns looked away.')).toBe('voice/bwoy-pawns-looked-away.mp3')
-    expect(voiceOf('Wah gwaan! Je stukken vroegen al naar je.')).toBeNull()
-    expect(voiceOf('Bless up! Your knights are already jumping about.')).toBeNull()
+  it('hebben het nummer uit de zinnenlijst: van elk moment klopt de eerste zin', () => {
+    const first = Object.fromEntries(Object.entries(SAYINGS).map(([moment, [[en]]]) => [moment, voiceOf(en)]))
+    expect(first).toEqual({
+      greeting: 'voice/tyrone-01.mp3', good: 'voice/tyrone-06.mp3', brilliant: 'voice/tyrone-11.mp3', solved: 'voice/tyrone-14.mp3',
+      mate: 'voice/tyrone-18.mp3', wrong: 'voice/tyrone-21.mp3', mistake: 'voice/tyrone-25.mp3', blunder: 'voice/tyrone-29.mp3',
+      queenLost: 'voice/tyrone-33.mp3', hint: 'voice/tyrone-36.mp3', bye: 'voice/tyrone-40.mp3',
+    })
+    expect(voiceOf('Big up yuhself! Did you really just do that?')).toBe('voice/tyrone-13.mp3')
+    expect(voiceOf('Nuff respect! Even your pawns worked overtime.')).toBe('voice/tyrone-43.mp3')
+  })
+  it('klinken alleen bij precies die tekst, dus nooit bij een Nederlandse zin', () => {
+    expect(Object.values(SAYINGS).flat().map(([, nl]) => voiceOf(nl)).filter(Boolean)).toEqual([])
+    expect(voiceOf('Wah gwaan!')).toBeNull()
     expect(voiceOf(null)).toBeNull()
   })
 })

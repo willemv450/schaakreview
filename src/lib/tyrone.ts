@@ -102,13 +102,53 @@ export const SAYINGS: Record<Moment, Text[]> = {
 }
 
 /**
- * Ingesproken zinnen: de Engelse tekst van hierboven, met de naam van het bestand in public/voice.
+ * Ingesproken zinnen: de Engelse tekst van hierboven, met het nummer uit de zinnenlijst. Zin 1 is public/voice/tyrone-01.mp3.
  * Een zin zonder opname, en elke Nederlandse zin, blijft alleen tekst.
  */
 export const VOICES: Record<string, string> = {
-  'Wah gwaan! Your pieces were already asking for you.': 'wah-gwaan-pieces',
-  'Big up yuhself! Did you really just do that?': 'big-up-yuhself-really',
-  'Bwoy… even the pawns looked away.': 'bwoy-pawns-looked-away',
+  'Wah gwaan! Your pieces were already asking for you.': 'tyrone-01',
+  'Mi deh yah. The board is ready, so no excuses.': 'tyrone-02',
+  'One one coco full basket. Step by step, just like a pawn.': 'tyrone-03',
+  'Every mickle mek a muckle. One good move, then another.': 'tyrone-04',
+  'Bless up! Your knights are already jumping about.': 'tyrone-05',
+  'Irie. More of that, please.': 'tyrone-06',
+  'Big up yuhself! That was sharp.': 'tyrone-07',
+  'Yuh dun know! Straight from the textbook.': 'tyrone-08',
+  'Everyting criss. Even the board is smiling.': 'tyrone-09',
+  'Nuff respect. That hand did not shake.': 'tyrone-10',
+  'Nuff respect! Even the engine sat up straight.': 'tyrone-11',
+  'Big tings a gwaan! Put a frame around this move.': 'tyrone-12',
+  'Big up yuhself! Did you really just do that?': 'tyrone-13',
+  'Everyting criss! The next one is getting nervous.': 'tyrone-14',
+  'Irie! That one never stood a chance.': 'tyrone-15',
+  'Big tings a gwaan! Too easy for you.': 'tyrone-16',
+  'Yuh dun know! Bring on the next one.': 'tyrone-17',
+  'Walk good, king. Not that there is anywhere left to walk.': 'tyrone-18',
+  'Likkle more, king! No extra lives in this game.': 'tyrone-19',
+  'Big tings a gwaan! Lights out for the king.': 'tyrone-20',
+  'Nuh worry. Wrong moves are free in here.': 'tyrone-21',
+  'Tek time. Shake it off and look again.': 'tyrone-22',
+  'Cho! Plot twist: that one does not work.': 'tyrone-23',
+  'One one coco full basket. Just not this one.': 'tyrone-24',
+  'Cho! And that square looked so friendly.': 'tyrone-25',
+  'Chicken merry, hawk deh near. And this hawk plays chess.': 'tyrone-26',
+  'Nuh worry. We have all been there.': 'tyrone-27',
+  'Bwoy… that one stings a little.': 'tyrone-28',
+  'Bwoy… even the pawns looked away.': 'tyrone-29',
+  'Bwoy… that one is not going in the family album.': 'tyrone-30',
+  'Cho! We never saw that one, deal?': 'tyrone-31',
+  'Mash up! That plan needs a plaster.': 'tyrone-32',
+  'Likkle more, queen. We will miss you.': 'tyrone-33',
+  'Walk good, queen. Send us a postcard.': 'tyrone-34',
+  'Cho! The queen just went on holiday.': 'tyrone-35',
+  'Mi soon come with the answer, but you go first.': 'tyrone-36',
+  'Tek time. The clock is not looking.': 'tyrone-37',
+  'Wi likkle but wi tallawah. Small hint, big help.': 'tyrone-38',
+  'Mi deh yah. And I never told you this.': 'tyrone-39',
+  'Likkle more! Same board, new day.': 'tyrone-40',
+  'Walk good! Your pieces can have a rest now.': 'tyrone-41',
+  'Bless up! The king can take his crown off now.': 'tyrone-42',
+  'Nuff respect! Even your pawns worked overtime.': 'tyrone-43',
 }
 export const voiceOf = (says?: string | null) => (says && VOICES[says] ? `voice/${VOICES[says]}.mp3` : null)
 
