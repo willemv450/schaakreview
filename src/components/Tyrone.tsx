@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { t } from '../lib/i18n'
 import { speak } from '../lib/sound'
 import { voiceOf, type Mood } from '../lib/tyrone'
@@ -140,12 +140,8 @@ export type Tone = '' | 'ok' | 'bad'
  * Zegt hij niets, dan staat de uitleg naast hem. Is de zin ingesproken, dan hoor je hem ook.
  */
 export function Coach({ mood, says, title, tag, note, tone = '', children }: { mood: Mood; says?: string | null; title?: ReactNode; tag?: string | null; note?: string; tone?: Tone; children?: ReactNode }) {
-  // Blader je in de review terug naar het begin, dan zegt hij dezelfde zin niet nog eens.
-  const heard = useRef<string | null>(null)
   const voice = voiceOf(says)
-  useEffect(() => {
-    if (voice && heard.current !== voice) return speak(voice, () => { heard.current = voice })
-  }, [voice])
+  useEffect(() => { if (voice) return speak(voice) }, [voice])
   return (
     <div className={`coach ${tone}`} aria-live="polite">
       <Avatar mood={mood} />

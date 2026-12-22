@@ -107,8 +107,8 @@ export const SAYINGS: Record<Moment, Text[]> = {
  */
 export const VOICES: Record<string, string> = {
   'Wah gwaan! Your pieces were already asking for you.': 'wah-gwaan-pieces',
-  'Mi deh yah. The board is ready, so no excuses.': 'mi-deh-yah-board',
-  'One one coco full basket. Step by step, just like a pawn.': 'one-one-coco-pawn',
+  'Big up yuhself! Did you really just do that?': 'big-up-yuhself-really',
+  'Bwoy… even the pawns looked away.': 'bwoy-pawns-looked-away',
 }
 export const voiceOf = (says?: string | null) => (says && VOICES[says] ? `voice/${VOICES[says]}.mp3` : null)
 

@@ -97,10 +97,10 @@ function recording(ac: AudioContext, url: string) {
 }
 
 /**
- * Speelt een ingesproken zin af en geeft een functie terug die hem stopt. `onStart`: hij is echt begonnen.
+ * Speelt een ingesproken zin af en geeft een functie terug die hem stopt.
  * Is er nog niet getikt, dan wacht de zin op de eerste tik.
  */
-export function speak(file: string, onStart?: () => void): () => void {
+export function speak(file: string): () => void {
   let source: AudioBufferSourceNode | null = null, gone = false
   const begin = async () => {
     const ac = awake()
@@ -110,7 +110,6 @@ export function speak(file: string, onStart?: () => void): () => void {
     source.connect(ac.destination)
     source.start()
     talking = source
-    onStart?.()
   }
   // Geen geluidsapparaat of geen internet: de zin staat ook gewoon in het wolkje.
   if (enabled) begin().catch(() => {})

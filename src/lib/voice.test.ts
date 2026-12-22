@@ -16,6 +16,8 @@ describe('ingesproken zinnen van Tyrone', () => {
   })
   it('klinken alleen bij precies die tekst, dus niet bij de Nederlandse zin of een zin zonder opname', () => {
     expect(voiceOf('Wah gwaan! Your pieces were already asking for you.')).toBe('voice/wah-gwaan-pieces.mp3')
+    expect(voiceOf('Big up yuhself! Did you really just do that?')).toBe('voice/big-up-yuhself-really.mp3')
+    expect(voiceOf('Bwoy… even the pawns looked away.')).toBe('voice/bwoy-pawns-looked-away.mp3')
     expect(voiceOf('Wah gwaan! Je stukken vroegen al naar je.')).toBeNull()
     expect(voiceOf('Bless up! Your knights are already jumping about.')).toBeNull()
     expect(voiceOf(null)).toBeNull()
@@ -34,10 +36,9 @@ describe('een zin afspelen', () => {
   afterEach(() => { setSoundEnabled(true); vi.unstubAllGlobals(); vi.clearAllMocks() })
 
   it('start zodra het bestand binnen is en stopt als het wolkje verdwijnt', async () => {
-    const started = vi.fn(), end = speak('voice/a.mp3', started)
+    const end = speak('voice/a.mp3')
     await wait()
     expect(start).toHaveBeenCalledTimes(1)
-    expect(started).toHaveBeenCalledTimes(1)
     end()
     expect(stop).toHaveBeenCalledTimes(1)
   })
@@ -48,11 +49,9 @@ describe('een zin afspelen', () => {
     expect(start).toHaveBeenCalledTimes(2)
   })
   it('begint niet meer als het wolkje al weg is voordat het bestand binnen is', async () => {
-    const started = vi.fn()
-    speak('voice/c.mp3', started)()
+    speak('voice/c.mp3')()
     await wait()
     expect(start).not.toHaveBeenCalled()
-    expect(started).not.toHaveBeenCalled()
   })
   it('blijft stil als het geluid uit staat, ook als dat pas tijdens het laden blijkt', async () => {
     setSoundEnabled(false)
