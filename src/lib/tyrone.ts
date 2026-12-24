@@ -3,7 +3,7 @@ import { tr, type Text } from './i18n'
 
 /** Coach Tyrone: zijn gezicht en zijn vaste uitspraken. De schaakuitleg zelf komt nooit uit dit bestand. */
 
-export const MOODS = ['happy', 'cheering', 'amazed', 'shocked', 'thinking', 'disappointed', 'laughing', 'proud', 'wink'] as const
+export const MOODS = ['happy', 'cheering', 'amazed', 'shocked', 'thinking', 'disappointed', 'laughing', 'proud', 'wink', 'waving', 'calm', 'ouch', 'hiding', 'secret', 'sad', 'respect'] as const
 export type Mood = (typeof MOODS)[number]
 export type Moment = 'good' | 'brilliant' | 'solved' | 'mate' | 'wrong' | 'mistake' | 'blunder' | 'queenLost' | 'hint' | 'greeting' | 'bye'
 
@@ -151,6 +151,28 @@ export const VOICES: Record<string, string> = {
   'Nuff respect! Even your pawns worked overtime.': 'tyrone-43',
 }
 export const voiceOf = (says?: string | null) => (says && VOICES[says] ? `voice/${VOICES[says]}.mp3` : null)
+
+/** Het gezicht bij elke zin, zodat hij kijkt zoals hij praat. Zegt hij niets, dan telt het gezicht van het moment (`MOOD`). */
+const FACES: Partial<Record<Mood, string[]>> = {
+  waving: ['Wah gwaan! Your pieces were already asking for you.', 'Likkle more! Same board, new day.', 'Bless up! The king can take his crown off now.', 'Walk good, king. Not that there is anywhere left to walk.', 'Walk good, queen. Send us a postcard.'],
+  calm: ['One one coco full basket. Step by step, just like a pawn.', 'Walk good! Your pieces can have a rest now.', 'Irie. More of that, please.', 'Nuh worry. Wrong moves are free in here.', 'Nuh worry. We have all been there.', 'Tek time. The clock is not looking.'],
+  happy: ['Every mickle mek a muckle. One good move, then another.', 'Yuh dun know! Straight from the textbook.', 'Everyting criss. Even the board is smiling.'],
+  proud: ['Mi deh yah. The board is ready, so no excuses.', 'Big up yuhself! That was sharp.', 'Irie! That one never stood a chance.'],
+  respect: ['Nuff respect! Even your pawns worked overtime.', 'Nuff respect. That hand did not shake.'],
+  cheering: ['Bless up! Your knights are already jumping about.', 'Big tings a gwaan! Put a frame around this move.', 'Big tings a gwaan! Too easy for you.', 'Yuh dun know! Bring on the next one.', 'Big tings a gwaan! Lights out for the king.'],
+  amazed: ['Nuff respect! Even the engine sat up straight.', 'Big up yuhself! Did you really just do that?'],
+  laughing: ['Everyting criss! The next one is getting nervous.', 'Likkle more, king! No extra lives in this game.'],
+  thinking: ['Tek time. Shake it off and look again.'],
+  wink: ['Mi soon come with the answer, but you go first.', 'Wi likkle but wi tallawah. Small hint, big help.'],
+  secret: ['Mi deh yah. And I never told you this.', 'Cho! We never saw that one, deal?'],
+  disappointed: ['One one coco full basket. Just not this one.', 'Cho! And that square looked so friendly.'],
+  ouch: ['Bwoy… that one stings a little.', 'Bwoy… that one is not going in the family album.'],
+  hiding: ['Bwoy… even the pawns looked away.'],
+  shocked: ['Cho! Plot twist: that one does not work.', 'Chicken merry, hawk deh near. And this hawk plays chess.', 'Mash up! That plan needs a plaster.', 'Cho! The queen just went on holiday.'],
+  sad: ['Likkle more, queen. We will miss you.'],
+}
+const FACE_OF = new Map(MOODS.flatMap((mood) => Object.values(SAYINGS).flat().filter(([en]) => FACES[mood]?.includes(en)).flatMap(([en, nl]) => [[en, mood], [nl, mood]] as const)))
+export const moodOf = (says?: string | null): Mood | null => (says && FACE_OF.get(says)) || null
 
 let jokes = true
 /** Staat uit als je in Settings de grapjes uitzet. Dan zegt Tyrone alleen nog de zakelijke uitleg. */

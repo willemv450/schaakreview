@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Avatar, Coach } from '../components/Tyrone'
 import { LESSONS } from './lessons'
-import { createPicker, MOOD, MOODS, reviewMood, SAYINGS, setJokes, type Moment } from './tyrone'
+import { createPicker, MOOD, moodOf, MOODS, reviewMood, SAYINGS, setJokes, type Moment } from './tyrone'
 
 afterEach(() => { setJokes(true); setLang('en') })
 
@@ -26,9 +26,33 @@ describe('uitspraken van Tyrone', () => {
     expect(MOODS.length).toBeGreaterThanOrEqual(8)
     expect(new Set(MOODS.map((mood) => renderToStaticMarkup(createElement(Avatar, { mood })))).size).toBe(MOODS.length)
   })
-  it('gebruikt elk gezicht behalve denkend bij een vast moment', () => {
-    const used = new Set(Object.values(MOOD))
-    expect(MOODS.filter((m) => !used.has(m)).sort()).toEqual(['thinking'])
+  it('heeft voor elke zin een gezicht, in beide talen hetzelfde, en gebruikt elk gezicht', () => {
+    const lines = Object.values(SAYINGS).flat()
+    expect(lines.filter(([en, nl]) => !MOODS.includes(moodOf(en)!) || moodOf(nl) !== moodOf(en))).toEqual([])
+    expect(new Set([...lines.map(([en]) => moodOf(en)), ...Object.values(MOOD)])).toEqual(new Set(MOODS))
+    expect(moodOf('Iets anders')).toBeNull()
+    expect(moodOf(null)).toBeNull()
+  })
+  it('kijkt zoals hij praat', () => {
+    expect(moodOf('Wah gwaan! Your pieces were already asking for you.')).toBe('waving')
+    expect(moodOf('Nuh worry. We have all been there.')).toBe('calm')
+    expect(moodOf('Bwoy… that one stings a little.')).toBe('ouch')
+    expect(moodOf('Bwoy… even the pawns looked away.')).toBe('hiding')
+    expect(moodOf('Mi deh yah. And I never told you this.')).toBe('secret')
+    expect(moodOf('Likkle more, queen. We will miss you.')).toBe('sad')
+    expect(moodOf('Nuff respect. That hand did not shake.')).toBe('respect')
+  })
+  it('kijkt nooit blij bij een blunder en nooit verdrietig bij een goede zet', () => {
+    const faces = (m: Moment) => SAYINGS[m].map(([en]) => moodOf(en))
+    const glad = ['happy', 'cheering', 'laughing', 'proud', 'respect'], down = ['disappointed', 'sad', 'ouch', 'shocked', 'hiding']
+    for (const m of ['mistake', 'blunder', 'queenLost', 'wrong'] as Moment[]) expect(faces(m).filter((x) => glad.includes(x!)), m).toEqual([])
+    for (const m of ['good', 'brilliant', 'solved', 'mate', 'greeting', 'bye', 'hint'] as Moment[]) expect(faces(m).filter((x) => down.includes(x!)), m).toEqual([])
+  })
+  it('laat in het wolkje het gezicht van de zin zien, en zonder zin dat van het moment', () => {
+    const coach = (says: string | null) => renderToStaticMarkup(createElement(Coach, { mood: 'disappointed', says }))
+    const face = (mood: (typeof MOODS)[number]) => renderToStaticMarkup(createElement(Avatar, { mood }))
+    expect(coach('Nuh worry. We have all been there.')).toContain(face('calm'))
+    expect(coach(null)).toContain(face('disappointed'))
   })
   it('kijkt in de review passend bij de zet, ook bij die van je tegenstander', () => {
     expect(reviewMood('great', true, 'good', false)).toBe('proud')
