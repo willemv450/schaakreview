@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Game } from './chesscom'
-import { addPuzzle, alsoDone, complete, createSession, explain, finishPart, needsNew, partDone, partName, partText, playWon, reason, started, usable, type Known, type Part, type Session, type SetPart } from './daily'
+import { addPuzzle, alsoDone, complete, createSession, explain, finishPart, needsNew, partDone, partName, partText, playWon, reason, started, usable, type Known, type LessonPart, type Part, type Session, type SetPart, type ThemePart } from './daily'
+import { ENDGAMES } from './endgames'
 import type { FinishPart } from './finish'
 import { setLang, type Lang } from './i18n'
+import { LESSONS } from './lessons'
 import { chooseSet, createSet, type MistakeSet } from './mistakeSet'
 import type { Puzzle } from './puzzles'
 import type { GameReview } from './review'
@@ -30,45 +32,77 @@ const reviewed = (mistakes: number) => {
 }
 const known = (o: Partial<Known> = {}): Known => ({ games: [], username: 'ik', side: 'both', summaries: {}, mistakes: {}, openings: {}, endgames: {}, lessons: {}, practiced: {}, themes: {}, ...o })
 const take = async (theme: string, stats: { seen: string[] }): Promise<Puzzle> => ({ id: `${theme}-${stats.seen.length}`, fen: fenOf('a2'), solution: ['a2a3'], themes: [theme], source: { text: ['a', 'b'], href: '', external: true } })
-const make = (k = known(), now = NOW) => createSession(k, DEFAULT_STATS, take, now)
+const make = (k = known(), now = NOW, old?: Session) => createSession(k, DEFAULT_STATS, take, now, old)
 
 const won: FinishPart = { kind: 'finish', game: 'g0', ply: 6, fen: '4k3/8/8/8/8/8/8/R2QK3 w - - 0 1', me: 'w', score: { kind: 'cp', value: 420 }, opponent: 'Ander', date: NOW.getTime(), result: 'loss', how: 'timeout', why: {}, ucis: [], judged: [], helped: false }
 const k20 = reviewed(24)
 const set = (): MistakeSet => createSet(chooseSet(known(k20), {}, []), 1)
-const full = () => make(known({ ...k20, set: set(), won }))
+const full = (old?: Session, more: Partial<Known> = {}) => make(known({ ...k20, set: set(), won, ...more }), NOW, old)
 const kinds = (s: Session) => s.parts.map((p) => p.kind)
 const allButFinish = (s: Session) => { for (let i = 0; i < 5; i++) s = addPuzzle('theme', true)(addPuzzle('set', true)(addPuzzle('mistakes', true)(s))); return finishPart('opening', 1)(s) }
+const finishAll = (s: Session) => finishPart('lesson', 2)(finishPart('finish', 2)(allButFinish(s)))
+/** Alle lessen en eindspelen gedaan; de les met het laagste getal het langst geleden. */
+const allLessons: Partial<Known> = { lessons: Object.fromEntries(LESSONS.map((l, i) => [l.id, { doneAt: i + 10 }])), endgames: Object.fromEntries(ENDGAMES.map((e) => [e.id, 1])), practiced: Object.fromEntries(ENDGAMES.map((e, i) => [`endgame:${e.id}`, i + 1000])) }
 
 describe('de nieuwe training', () => {
-  it('heeft mijn set, puzzels, opening en maak het af, met de les als extra', async () => {
+  it('heeft mijn set, puzzels, opening en maak het af', async () => {
     const s = await full()
     expect(kinds(s)).toEqual(['set', 'theme', 'opening', 'finish'])
-    expect(s.extra?.kind).toBe('lesson')
-    expect([(s.parts[0] as SetPart).puzzles.length, s.parts[1].puzzles.length]).toEqual([5, 5])
-    expect(usable(s)).toBe(true)
+    expect([(s.parts[0] as SetPart).puzzles.length, (s.parts[1] as ThemePart).puzzles.length]).toEqual([5, 5])
+    expect([usable(s), s.v]).toEqual([true, 3])
   })
-  it('telt de les niet mee voor de reeks', async () => {
-    const s = finishPart('finish', 3)(allButFinish(await full()))
-    expect([complete(s), s.extra!.doneAt]).toEqual([true, undefined])
-    const other = finishPart('lesson', 3)(await full())
-    expect([other.extra!.doneAt, started(other), complete(other)]).toEqual([3, false, false])
+  it('wisselt puzzels en les om en om af, per afgeronde training', async () => {
+    const seen: string[] = []
+    let s: Session | undefined
+    for (let i = 0; i < 4; i++) { s = await full(s); seen.push(s.parts[1].kind); expect(usable(s)).toBe(true); s = finishAll(s); expect(complete(s)).toBe(true) }
+    expect(seen).toEqual(['theme', 'lesson', 'theme', 'lesson'])
   })
-  it('geeft zonder gewonnen stelling de les als vierde onderdeel, en zonder set je eigen fouten', async () => {
+  it('slaat een les niet over als je een training niet afmaakt', async () => {
+    const lesson = await full(finishAll(await full()))
+    expect((await full(lesson)).parts[1].kind).toBe('lesson')
+    expect((await full(allButFinish(lesson))).parts[1].kind).toBe('lesson')
+    expect((await full(allButFinish(await full()))).parts[1].kind).toBe('theme')
+  })
+  it('geeft altijd puzzels als alle lessen en eindspelen gedaan zijn', async () => {
+    const after = finishAll(await full())
+    expect((await full(after, allLessons)).parts[1].kind).toBe('theme')
+    const [first] = ENDGAMES
+    expect((await full(after, { ...allLessons, endgames: {}, practiced: Object.fromEntries(Object.entries(allLessons.practiced!).filter(([k]) => k !== `endgame:${first.id}`)) })).parts[1]).toMatchObject({ kind: 'lesson', type: 'play', id: first.id })
+  })
+  it('geeft zonder gewonnen stelling ook wat niet aan de beurt is, en zonder set je eigen fouten', async () => {
     const s = await make(known(reviewed(4)))
-    expect([kinds(s), s.extra]).toEqual([['mistakes', 'theme', 'opening', 'lesson'], undefined])
+    expect(kinds(s)).toEqual(['mistakes', 'theme', 'opening', 'lesson'])
+    const next = await make(known(reviewed(4)), NOW, finishAll(s))
+    expect(kinds(next)).toEqual(['mistakes', 'lesson', 'opening', 'theme'])
+    expect((next.parts[3] as ThemePart).puzzles).toHaveLength(5)
+    expect([usable(next), complete(finishAll(next))]).toEqual([true, true])
+  })
+  it('geeft zonder gewonnen stelling de les van het langst geleden als alles gedaan is', async () => {
+    const s = await full(finishAll(await full()), { ...allLessons, won: undefined })
+    expect(kinds(s)).toEqual(['set', 'theme', 'opening', 'lesson'])
+    const [offered] = [s.parts[3] as LessonPart]
+    expect(allLessons.lessons![offered.id].doneAt).toBe(Math.min(...LESSONS.filter((l) => l.category !== 'tempo').map((l) => allLessons.lessons![l.id].doneAt!)))
+  })
+  it('onthoudt over een les heen welk puzzelthema je de vorige keer deed', async () => {
+    const themes = { fork: '00000', pin: '10000', sacrifice: '11111' }
+    const one = await full(undefined, { themes }), two = await full(finishAll(one), { themes }), three = await full(finishAll(two), { themes })
+    expect([(one.parts[1] as ThemePart).theme, two.parts[1].kind, (three.parts[1] as ThemePart).theme]).toEqual(['fork', 'lesson', 'pin'])
   })
   it('is begonnen zodra je een zet deed in je gewonnen stelling', async () => {
     const s = playWon({ ucis: ['d1d7'], judged: [], helped: false })(await full())
     expect([started(s), partDone(s.parts[3]), needsNew(s, {}, '2026-12-26')]).toEqual([true, false, false])
   })
-  it('zet een extra les van de lessenpagina meteen op klaar', async () => {
-    const s = await full()
-    expect(alsoDone(s.extra!.type === 'play' ? `endgame:${s.extra!.id}` : s.extra!.id, 7, TODAY)(s).extra!.doneAt).toBe(7)
+  it('zet een les van de lessenpagina meteen op klaar, waar hij ook staat', async () => {
+    for (const s of [await full(finishAll(await full())), await make(known(reviewed(4)))]) {
+      const at = s.parts.findIndex((p) => p.kind === 'lesson')
+      expect((alsoDone((s.parts[at] as LessonPart).id, 7, TODAY)(s).parts[at] as LessonPart).doneAt).toBe(7)
+    }
   })
   it.each(['en', 'nl'] as Lang[])('legt elk onderdeel uit (%s)', async (lang) => {
     setLang(lang)
-    const s = await full(), again: Part = { ...won, why: { again: 7 } }
-    for (const p of [...s.parts, again]) expect([partName(p), partText(p), reason(p) ?? ''].join(' ')).not.toMatch(/undefined|null|NaN/)
+    const s = await full(), again: Part = { ...won, why: { again: 7 } }, lesson = await full(finishAll(s))
+    expect(explain(lesson)).toContain('Ander')
+    for (const p of [...s.parts, ...lesson.parts, again]) expect([partName(p), partText(p), reason(p) ?? ''].join(' ')).not.toMatch(/undefined|null|NaN/)
     expect(partText(s.parts[0])).toMatch(lang === 'nl' ? /Ronde 1 van 4/ : /Round 1 of 4/)
     expect(partText(won)).toMatch(lang === 'nl' ? /^Tegen Ander \(25 dec 2026\) stond je \+4,2\. Het werd verlies/ : /^Against Ander \(25 Dec 2026\) you were \+4\.2\. It ended in a loss/)
     expect(partText(won)).toContain(lang === 'nl' ? '+4,2' : '+4.2')
@@ -87,8 +121,17 @@ describe('een training van vóór deze versie', () => {
     expect(complete(s)).toBe(true)
   })
   it('maakt plaats voor een nieuwe als je er nog niet aan begon', async () => {
-    expect(needsNew(await old(), {}, TODAY)).toBe(true)
-    expect(needsNew(await old(), { [TODAY]: 1 }, TODAY)).toBe(false)
+    for (const s of [await old(), await second()]) {
+      expect(needsNew(s, {}, TODAY)).toBe(true)
+      expect(needsNew(s, { [TODAY]: 1 }, TODAY)).toBe(false)
+    }
+  })
+  /** De versie van 25 december 2026: altijd puzzels, met de les als extra eronder. */
+  const second = async (): Promise<Session> => ({ ...await full(), v: 2, extra: { kind: 'lesson', type: 'lesson', id: LESSONS[0].id, why: null } } as Session)
+  it('maak je met de les als extra ook gewoon af, en daarna volgt een les', async () => {
+    const s = addPuzzle('theme', true)(await second())
+    expect([usable(s), needsNew(s, {}, TODAY), complete(finishAll(s))]).toEqual([true, false, true])
+    expect((await full(finishAll(s))).parts[1].kind).toBe('lesson')
   })
 })
 

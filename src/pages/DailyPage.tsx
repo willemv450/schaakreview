@@ -52,7 +52,7 @@ async function compose(settings: Settings, signal: AbortSignal, old?: Session): 
   return createSession({ ...known, won, set: await currentSet(known) }, stats, (theme, s) => takePuzzle(theme, side, s), now, old)
 }
 
-/** De training van vandaag. `part` is het onderdeel (1 tot 4) of 'extra'; zonder `part` zie je het overzicht. */
+/** De training van vandaag. `part` is het onderdeel (1 tot 4); zonder `part` zie je het overzicht. */
 export function DailyPage({ part, settings, onChange }: { part?: string; settings: Settings; onChange: (s: Settings) => void }) {
   const [data, setData] = useState<Loaded | null>(null)
   const [error, setError] = useState('')
@@ -93,19 +93,15 @@ export function DailyPage({ part, settings, onChange }: { part?: string; setting
         : <p className="muted" role="status">{t('Putting your training together…', 'Je training samenstellen…')}</p>}
     </div>
   )
-  const index = part === 'extra' ? EXTRA : Number(part) - 1
-  if (partAt(data.session, index)) return <PartPage key={index} index={index} data={data} settings={settings} onChange={onChange} change={change} />
+  const index = Number(part) - 1
+  if (data.session.parts[index]) return <PartPage key={index} index={index} data={data} settings={settings} onChange={onChange} change={change} />
   return <Overview data={data} title={title} onNew={() => setRound((r) => ({ n: r.n + 1, fresh: true }))} />
 }
-
-/** De les onder de training heeft geen nummer. */
-const EXTRA = -1
-const partAt = (s: Session, index: number): Part | undefined => (index === EXTRA ? s.extra : s.parts[index])
 
 function Overview({ data, title, onNew }: { data: Loaded; title: string; onNew: () => void }) {
   const { session, days } = data
   const today = dayOf(new Date()), run = streak(days, today)
-  const ready = complete(session), next = nextPart(session), busy = started(session)
+  const ready = complete(session), next = nextPart(session), busy = started(session), last = session.parts[3]
   const row = (p: Part, href: string) => {
     const done = partDone(p)
     const inside = <>
@@ -118,7 +114,7 @@ function Overview({ data, title, onNew }: { data: Loaded; title: string; onNew: 
   return (
     <div className="page">
       <div className="heading">
-        <div><h1>{title}</h1><p className="muted">{t('Four short parts, 15 to 20 minutes in all.', 'Vier korte onderdelen, samen 15 tot 20 minuten.')}</p></div>
+        <div><h1>{title}</h1><p className="muted">{t('Four short parts, 15 to 20 minutes in all. Puzzles and lessons take turns.', 'Vier korte onderdelen, samen 15 tot 20 minuten. Puzzels en lessen wisselen elkaar af.')}</p></div>
         {run.best > 0 && <p className="streak"><b>{run.now}</b> {t(`${run.now === 1 ? 'day' : 'days'} in a row, best ${run.best}`, `${run.now === 1 ? 'dag' : 'dagen'} op rij, beste ${run.best}`)}</p>}
       </div>
       <TrainingTabs current="today" />
@@ -131,17 +127,12 @@ function Overview({ data, title, onNew }: { data: Loaded; title: string; onNew: 
       <ol className="parts">
         {session.parts.map((p, i) => row(p, `${HOME}/${i + 1}`))}
       </ol>
-      {session.v === 2 && !session.extra && <p className="muted">{t('No won position is waiting for you today, so there is a lesson instead.', 'Er wacht vandaag geen gewonnen stelling op je, dus krijg je een les.')} <a href="#/games">{t('Review more games to find new ones.', 'Review meer partijen om nieuwe te vinden.')}</a></p>}
+      {session.v > 1 && last.kind !== 'finish' && <p className="muted">{last.kind === 'theme' ? t('No won position is waiting for you today, so there are puzzles as well.', 'Er wacht vandaag geen gewonnen stelling op je, dus krijg je er puzzels bij.') : t('No won position is waiting for you today, so there is a lesson as well.', 'Er wacht vandaag geen gewonnen stelling op je, dus krijg je er een les bij.')} <a href="#/games">{t('Review more games to find new ones.', 'Review meer partijen om nieuwe te vinden.')}</a></p>}
       <div className="actions">
         {!ready && <a className="button primary" href={`${HOME}/${next + 1}`}>{busy ? t('Continue', 'Verder') : t('Start', 'Begin')}: {partName(session.parts[next])}</a>}
         {ready && <a className="button primary" href="#/games">{t('To your games', 'Naar je partijen')}</a>}
         {!ready && (!busy || session.day !== today) && <button onClick={onNew}>{t('Make a new training', 'Maak een nieuwe training')}</button>}
       </div>
-      {session.extra && <section className="block repeats">
-        <h2>{t('Extra', 'Extra')}</h2>
-        <p className="muted">{t('Only if you feel like it. It doesn’t count for your days in a row.', 'Alleen als je zin hebt. Het telt niet mee voor je dagen op rij.')}</p>
-        <ol className="parts">{row(session.extra, `${HOME}/extra`)}</ol>
-      </section>}
       {data.set && roundOf(data.set, 0) && <section className="block repeats"><h2>{t('Rounds of your set', 'Rondes van je set')}</h2><Rounds set={data.set} /></section>}
       <DueLines due={data.due} session={session} />
     </div>
@@ -186,16 +177,16 @@ function status(p: Part): string {
 
 function PartPage({ index, data, settings, onChange, change }: { index: number; data: Loaded; settings: Settings; onChange: (s: Settings) => void; change: Change }) {
   const { session } = data
-  const part = partAt(session, index)!
+  const part = session.parts[index]
   // Wat klaar was toen je binnenkwam. Word je hier klaar, dan blijft het bord gewoon staan.
   const [wasDone] = useState(() => partDone(part))
   const to = nextPart(session, index)
   const href = to < 0 ? HOME : `${HOME}/${to + 1}`
-  const label = to < 0 ? index === EXTRA ? t('Back to the training', 'Terug naar de training') : t('Finish the training', 'Training afronden') : `${t('Next', 'Verder')}: ${partName(session.parts[to])}`
+  const label = to < 0 ? t('Finish the training', 'Training afronden') : `${t('Next', 'Verder')}: ${partName(session.parts[to])}`
   const after = <a className="button primary" href={href}>{label}</a>
   return (
     <div className="page wide">
-      <div className="heading"><div><a className="back" href={HOME}>← {index === EXTRA ? t('Today’s training, extra', 'Training van vandaag, extra') : t(`Today’s training, part ${index + 1} of ${session.parts.length}`, `Training van vandaag, onderdeel ${index + 1} van ${session.parts.length}`)}</a><h1>{partName(part)}</h1></div></div>
+      <div className="heading"><div><a className="back" href={HOME}>← {t(`Today’s training, part ${index + 1} of ${session.parts.length}`, `Training van vandaag, onderdeel ${index + 1} van ${session.parts.length}`)}</a><h1>{partName(part)}</h1></div></div>
       {wasDone ? <div className="empty"><p>{t('You have already finished this part.', 'Dit onderdeel heb je al gedaan.')}</p><div className="actions">{after}</div></div>
         : part.kind === 'opening' ? <OpeningBody part={part} data={data} change={change} after={after} />
         : part.kind === 'lesson' ? <LessonBody part={part} data={data} settings={settings} change={change} after={after} />

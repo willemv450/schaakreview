@@ -15,7 +15,7 @@ import type { DueLine } from './repeat'
 import type { MistakeProgress, Progress, PuzzleStats, Settings, Summary } from './store'
 
 /**
- * De dagelijkse training: vier onderdelen, gekozen met vaste regels uit je eigen gegevens. De les is extra en telt niet mee.
+ * De dagelijkse training: vier onderdelen, gekozen met vaste regels uit je eigen gegevens. Puzzels en les wisselen elkaar af.
  * Zonder set doe je je nieuwste fouten, en zonder gewonnen stelling is de les het vierde onderdeel.
  * Elk onderdeel onthoudt in `why` de cijfers waarop de keuze berust. `why: null` betekent: te weinig gegevens, dus een algemene oefening.
  */
@@ -48,16 +48,14 @@ export type Part = MistakesPart | SetPart | ThemePart | OpeningPart | FinishPart
 export type PartKind = Part['kind']
 
 export interface Session {
-  /** 1: van voor Mijn set en Maak het af, met een les als vierde onderdeel. Zo'n training kun je nog afmaken. */
-  v: 1 | 2
+  /** 1: van voor Mijn set en Maak het af. 2: altijd puzzels, met de les als extra. 3: puzzels en les om en om. Een oude training kun je nog afmaken. */
+  v: 1 | 2 | 3
   /** De dag waarvoor de training is gemaakt, als 2026-12-19. */
   day: string
   createdAt: number
   /** Het thema van de vorige training: dat slaan we deze keer over. */
   avoid?: string
-  parts: [MistakesPart | SetPart, ThemePart, OpeningPart, FinishPart | LessonPart]
-  /** De les als extra, onder de training. */
-  extra?: LessonPart
+  parts: [MistakesPart | SetPart, ThemePart | LessonPart, OpeningPart, FinishPart | LessonPart | ThemePart]
 }
 /** Wanneer je een variant of eindspel voor het laatst uitspeelde, ook als dat niet foutloos ging. */
 export type Practiced = Record<string, number>
@@ -158,9 +156,16 @@ export function chooseLesson(k: Known, now: number): Pick<LessonPart, 'type' | '
   return { type, id, why: { tempo, onTime, losses: lost.length, because } }
 }
 
+const everDone = (k: Known, { type, id }: Pick<LessonPart, 'type' | 'id'>) => (type === 'play' ? !!(k.practiced[endgameKey(id)] || k.endgames[id]) : !!k.lessons[id]?.doneAt)
+/** Puzzels en les wisselen elkaar af, per training die af is. Een training die je niet afmaakte, slaat dus nooit een les over. */
+const turnAfter = (old?: Session): 'theme' | 'lesson' => {
+  const last = old?.parts[1].kind === 'lesson' ? 'lesson' : 'theme'
+  return old && complete(old) ? (last === 'theme' ? 'lesson' : 'theme') : last
+}
+
 /** Stelt de training samen. `take` haalt één puzzel op jouw niveau; gekozen puzzels komen niet dubbel voor. */
 export async function createSession(k: Known, stats: PuzzleStats, take: (theme: string, stats: PuzzleStats) => Promise<Puzzle>, now: Date, old?: Session): Promise<Session> {
-  const avoid = old && started(old) ? old.parts[1].theme : old?.avoid
+  const before = old && started(old) ? old.parts.find((p) => p.kind === 'theme') : undefined, avoid = before?.theme ?? old?.avoid
   const theme = chooseTheme(k, avoid)
   let seen = stats.seen
   const fill = async (name: string, list: Puzzle[], size: number) => {
@@ -173,16 +178,19 @@ export async function createSession(k: Known, stats: PuzzleStats, take: (theme: 
     const { puzzles, why } = chooseMistakes(k)
     return { kind: 'mistakes', why, puzzles: await fill('mix', puzzles, OWN_MISTAKES), results: [] }
   }
+  const puzzles = async (): Promise<ThemePart> => ({ kind: 'theme', ...theme, puzzles: await fill(theme.theme, [], THEME_PUZZLES), results: [] })
   const lesson: LessonPart = { kind: 'lesson', ...chooseLesson(k, now.getTime()) }
+  // Is zelfs de gekozen les al eens gedaan, dan zijn ze allemaal gedaan en krijg je altijd puzzels.
+  const turn = everDone(k, lesson) ? 'theme' : turnAfter(old)
   return {
-    v: 2, day: dayOf(now), createdAt: now.getTime(), avoid,
+    v: 3, day: dayOf(now), createdAt: now.getTime(), avoid,
     parts: [
       await own(),
-      { kind: 'theme', ...theme, puzzles: await fill(theme.theme, [], THEME_PUZZLES), results: [] },
+      turn === 'theme' ? await puzzles() : lesson,
       { kind: 'opening', ...chooseOpening(k) },
-      k.won ?? lesson,
+      // Zonder gewonnen stelling krijg je ook wat vandaag niet aan de beurt is.
+      k.won ?? (turn === 'theme' ? lesson : await puzzles()),
     ],
-    ...(k.won && { extra: lesson }),
   }
 }
 
@@ -194,16 +202,17 @@ export const complete = (s: Session) => s.parts.every(partDone)
 
 /** Bestaat alles wat in deze training staat nog? Een oude back-up kan naar iets verwijzen dat er niet meer is. */
 export function usable(s: Session): boolean {
-  if (![1, 2].includes(s.v) || s.parts?.length !== 4) return false
-  const [, , opening, last] = s.parts, known = (l: LessonPart) => (l.type === 'play' ? ENDGAMES : LESSONS).some((x) => x.id === l.id)
-  return OPENINGS.some((o) => o.id === opening.opening && itemsOf(o).some((i) => i.key === opening.item)) && (last.kind === 'finish' ? validFen(last.fen) : known(last)) && (!s.extra || known(s.extra))
+  if (![1, 2, 3].includes(s.v) || s.parts?.length !== 4) return false
+  return s.parts.every((p) => p.kind === 'opening' ? OPENINGS.some((o) => o.id === p.opening && itemsOf(o).some((i) => i.key === p.item))
+    : p.kind === 'lesson' ? (p.type === 'play' ? ENDGAMES : LESSONS).some((x) => x.id === p.id)
+    : p.kind === 'finish' ? validFen(p.fen) : true)
 }
 
 /** Een nieuwe dag geeft een nieuwe training, behalve als je de vorige nog niet af hebt of vandaag al klaar bent. */
 export function needsNew(s: Session | undefined, days: Days, today: string): boolean {
   if (!s || !usable(s)) return true
   if (days[today]) return false
-  if (s.v === 1 && !started(s)) return true
+  if (s.v < 3 && !started(s)) return true
   if (s.day === today) return false
   return complete(s) || !started(s)
 }
@@ -212,7 +221,7 @@ export const addPuzzle = (kind: 'mistakes' | 'set' | 'theme', solved: boolean) =
   ({ ...s, parts: s.parts.map((p) => (p.kind === kind && !partDone(p) ? { ...p, results: [...p.results, solved] } : p)) as Session['parts'] })
 export const finishPart = (kind: 'opening' | 'lesson' | 'finish', at: number, ended?: FinishPart['ended']) => (s: Session): Session => {
   const done = <P extends Part>(p: P): P => (p.kind === kind && !partDone(p) ? { ...p, doneAt: at, ...(ended && { ended }) } : p)
-  return { ...s, parts: s.parts.map(done) as Session['parts'], ...(s.extra && { extra: done(s.extra) }) }
+  return { ...s, parts: s.parts.map(done) as Session['parts'] }
 }
 /** Bewaart waar je bent in je gewonnen stelling, zodat je later verder kunt. */
 export const playWon = (a: Attempt) => (s: Session): Session =>
@@ -221,7 +230,7 @@ export const playWon = (a: Attempt) => (s: Session): Session =>
 /** Deed je de les, de variant of het eindspel van vandaag buiten de training om, dan telt dat ook. Een oude training die je nooit begon blijft zoals hij was. */
 export const alsoDone = (key: string, at: number, today: string) => (s: Session): Session => {
   if (s.day !== today && !started(s)) return s
-  const [, , opening, last] = s.parts, lesson = last.kind === 'lesson' ? last : s.extra
+  const opening = s.parts[2], lesson = s.parts.find((p) => p.kind === 'lesson')
   if (opening.item === key) return finishPart('opening', at)(s)
   return lesson && (lesson.type === 'play' ? endgameKey(lesson.id) : lesson.id) === key ? finishPart('lesson', at)(s) : s
 }

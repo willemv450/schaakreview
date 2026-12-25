@@ -139,7 +139,7 @@ function TodayCard({ saved }: { saved: Saved | null }) {
       <p>{text}</p>
       <ol className="today-parts">{KINDS.map((k, i) => {
         const part = session?.parts[i], ok = !!part && partDone(part)
-        return <li key={k} className={ok ? 'known' : 'muted'}><Icon name={ok ? 'check' : PART_ICON[k]} /> {part ? partName(part) : tr(PART_NAME[k])}</li>
+        return <li key={k} className={ok ? 'known' : 'muted'}><Icon name={ok ? 'check' : PART_ICON[part?.kind ?? k]} /> {part ? partName(part) : k === 'theme' ? t('Puzzles or lesson', 'Puzzels of les') : tr(PART_NAME[k])}</li>
       })}</ol>
       {!!saved?.due && <p><a href="#/training/today">{t(`${saved.due} opening ${saved.due === 1 ? 'line' : 'lines'} to repeat today`, `${saved.due} ${saved.due === 1 ? 'openingslijn' : 'openingslijnen'} om vandaag te herhalen`)}</a></p>}
       <div className="home-actions">

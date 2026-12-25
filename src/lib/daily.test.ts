@@ -172,12 +172,15 @@ const finish = (s: Session) => {
   return finishPart('lesson', 2)(finishPart('opening', 1)(s))
 }
 
+const puzzlesOf = (s: Session) => s.parts.find((p) => p.kind === 'theme')!
+const lessonOf = (s: Session) => s.parts.find((p) => p.kind === 'lesson')!
+
 describe('training samenstellen', () => {
   it('heeft altijd vier onderdelen, met 3 en 5 verschillende puzzels', async () => {
     const s = await make()
     expect(s.parts.map((p) => p.kind)).toEqual(['mistakes', 'theme', 'opening', 'lesson'])
-    const ids = [...s.parts[0].puzzles, ...s.parts[1].puzzles].map((p) => p.id)
-    expect([s.parts[0].puzzles.length, s.parts[1].puzzles.length, new Set(ids).size]).toEqual([3, 5, 8])
+    const ids = [...s.parts[0].puzzles, ...puzzlesOf(s).puzzles].map((p) => p.id)
+    expect([s.parts[0].puzzles.length, puzzlesOf(s).puzzles.length, new Set(ids).size]).toEqual([3, 5, 8])
     expect(s.day).toBe('2026-12-19')
     expect(usable(s)).toBe(true)
   })
@@ -189,12 +192,12 @@ describe('training samenstellen', () => {
   it('slaat het thema van de vorige training over, ook als je daarna opnieuw samenstelt', async () => {
     const k = known({ themes: { fork: '00000', pin: '10000', skewer: '11111' } })
     const first = await make(k)
-    expect(first.parts[1].theme).toBe('fork')
+    expect(puzzlesOf(first).theme).toBe('fork')
     const second = await make(k, finish(first))
-    expect(second.parts[1].theme).toBe('pin')
-    expect((await make(k, second)).parts[1].theme).toBe('pin')
+    expect(puzzlesOf(second).theme).toBe('pin')
+    expect(puzzlesOf(await make(k, second)).theme).toBe('pin')
     // Niets gedaan in de vorige: dan blijft het gewoon je zwakste thema.
-    expect((await make(k, first)).parts[1].theme).toBe('fork')
+    expect(puzzlesOf(await make(k, first)).theme).toBe('fork')
   })
 })
 
@@ -207,7 +210,7 @@ describe('voortgang', () => {
     s = finishPart('lesson', 9)(s)
     expect([nextPart(s, 3), nextPart(s, 2), nextPart(s, 0)]).toEqual([0, 0, 1])
     s = finish(s)
-    expect([complete(s), nextPart(s, 3), s.parts[3].doneAt]).toEqual([true, -1, 9])
+    expect([complete(s), nextPart(s, 3), lessonOf(s).doneAt]).toEqual([true, -1, 9])
     // Een klaar onderdeel groeit niet verder.
     expect(addPuzzle('mistakes', true)(s).parts[0].results).toEqual([false, true, true])
   })
@@ -290,21 +293,21 @@ describe('opslag', () => {
   it('telt mee wat je buiten de training om doet: de les, de variant en het eindspel van vandaag', async () => {
     const s = await make(), today = s.day
     const { id } = s.parts[3] as LessonPart, { item } = s.parts[2]
-    expect(alsoDone(id, 7, today)(s).parts[3].doneAt).toBe(7)
+    expect(lessonOf(alsoDone(id, 7, today)(s)).doneAt).toBe(7)
     expect(alsoDone(item, 8, today)(s).parts[2].doneAt).toBe(8)
     const play = { ...s, parts: [s.parts[0], s.parts[1], s.parts[2], { kind: 'lesson', type: 'play', id: ENDGAMES[0].id, why: null }] } as Session
-    expect(alsoDone(`endgame:${ENDGAMES[0].id}`, 9, today)(play).parts[3].doneAt).toBe(9)
+    expect(lessonOf(alsoDone(`endgame:${ENDGAMES[0].id}`, 9, today)(play)).doneAt).toBe(9)
     expect(alsoDone('iets-anders', 9, today)(s)).toBe(s)
     // Aan de training van gisteren die je nooit begon, verandert niets: die wordt toch vervangen.
     expect(alsoDone(id, 9, '2026-12-20')(s)).toBe(s)
-    expect(alsoDone(id, 9, '2026-12-20')(addPuzzle('theme', true)(s)).parts[3].doneAt).toBe(9)
+    expect(lessonOf(alsoDone(id, 9, '2026-12-20')(addPuzzle('theme', true)(s))).doneAt).toBe(9)
   })
   it('zet een les van de lessenpagina en een geoefende variant meteen in de training', async () => {
     const s = await make(known(), undefined, new Date())
     await saveSession(s)
     const { id } = s.parts[3] as LessonPart
     await saveLesson(id, { step: 2 })
-    expect((await getDaily()).session!.parts[3].doneAt).toBeUndefined()
+    expect(lessonOf((await getDaily()).session!).doneAt).toBeUndefined()
     await saveLesson(id, { doneAt: 77, score: 2 })
     await recordPracticed(s.parts[2].item)
     expect((await getDaily()).session!.parts.map((p) => partDone(p))).toEqual([false, false, true, true])
