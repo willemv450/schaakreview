@@ -2,10 +2,11 @@ import type { Color } from './analysis'
 import { dayOf, type Practiced } from './daily'
 import { t } from './i18n'
 import { itemsOf, OPENINGS } from './openings'
+import { REPEAT_DAYS } from './plan'
 import type { Progress } from './store'
 
 /** Een geleerde openingslijn komt terug na 1, 3, 7 en 14 dagen. Daarna ken je hem. */
-export const STEPS = [1, 3, 7, 14]
+export const STEPS = REPEAT_DAYS
 
 /** `step`: welke herhaling nu komt (4: alle vier gedaan). `due`: de dag waarop, als 2026-12-20. Leeg als je klaar bent. */
 export interface Repeat { step: number; due: string; at: number }

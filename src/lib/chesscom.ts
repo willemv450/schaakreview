@@ -26,11 +26,13 @@ const LOSSES: Record<string, Text> = { checkmated: ['checkmate', 'schaakmat'], r
 export const colorOf = (g: Game, username: string): Color => (g.black.name.toLowerCase() === username.toLowerCase() ? 'b' : 'w')
 export const sides = (g: Game, username: string) => (colorOf(g, username) === 'w' ? { me: g.white, them: g.black } : { me: g.black, them: g.white })
 export const resultOf = (p: Player): Result => (p.result === 'win' ? 'win' : p.result in DRAWS ? 'draw' : 'loss')
-export function endReason(g: Game): string {
-  const r = g.white.result === 'win' ? g.black.result : g.white.result
-  const text = DRAWS[r] ?? LOSSES[r]
+/** Hoe de partij eindigde, in de code van chess.com. */
+export const endCode = (g: Game) => (g.white.result === 'win' ? g.black.result : g.white.result)
+export function endText(code: string): string {
+  const text = DRAWS[code] ?? LOSSES[code]
   return text ? tr(text) : ''
 }
+export const endReason = (g: Game) => endText(endCode(g))
 
 /** Oude partijen zijn bewaard met deze Nederlandse naam; die wordt bij het tonen vertaald. */
 const UNKNOWN = 'Onbekende opening'
