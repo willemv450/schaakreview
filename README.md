@@ -7,7 +7,8 @@ De site is standaard Engels; bij Settings kies je English of Nederlands.
 Dubbelklik op `Start Schaakreview.bat`. De site opent op http://localhost:4173. Laat het zwarte venster open zolang je speelt.
 
 ## Waar staan mijn gegevens?
-Reviews en puzzelvoortgang staan alleen in de browser waarin je de site gebruikt. Wis je de browsergegevens, dan ben je ze kwijt.
+Reviews en puzzelvoortgang staan in de browser waarin je de site gebruikt. Wis je de browsergegevens, dan ben je ze daar kwijt.
+Met een account (Instellingen, Account) worden ze ook online bewaard en zijn ze op al je apparaten hetzelfde. Zonder account werkt alles alleen in je browser.
 Download daarom af en toe een back-up bij Instellingen. Start herinnert je eraan als de laatste meer dan 14 dagen oud is.
 
 ## Ontwikkelen
@@ -32,6 +33,8 @@ Openingen staan in `src/lib/openings/`: zetten achter elkaar, met uitleg tussen 
 - De stem van Tyrone: opnames staan in `public/voice`. Een zin toevoegen: zet het mp3-bestand daar neer en zet de Engelse tekst met de bestandsnaam bij `VOICES` in `src/lib/tyrone.ts`. `npm test` controleert of tekst en bestand bij elkaar horen.
 - Training van vandaag (`#/training/today`): de keuzeregels, de reeks en de uitleg staan in `src/lib/daily.ts`. Vaste regels, geen AI; zonder genoeg gegevens zijn het algemene oefeningen.
 - Insights (`#/insights`): berekend in `src/lib/insights.ts`, alleen uit de partijen en reviews in je browser. Een sterk of zwak punt pas vanaf 10 partijen. De klok komt uit `src/lib/clock.ts`, de cijfers per review en de vaardigheden uit `src/lib/facts.ts`, en meer partijen tegelijk reviewen uit `src/lib/batch.ts`.
+
+- Account en gelijke voortgang: `src/lib/cloud.ts` praat met een eigen Firebase-project (Firestore, zonder extra pakket) en `src/lib/sync.ts` voegt samen. De sleutel en projectnaam bij `PROJECT` zijn openbaar; wie erbij mag, bepalen de regels in Firebase. Leeg betekent: geen account. `src/lib/cloud.fake.ts` is een nagebootste Firebase voor de tests.
 
 ## Puzzels
 `public/puzzles.csv` bevat bijna 17.000 puzzels uit de open database van Lichess (CC0, database.lichess.org). Een andere selectie maak je met `node scripts/kies-puzzels.mjs <bestand.csv>`.

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon, type IconName } from './components/Icon'
 import { setLang, t, tr, type Text } from './lib/i18n'
 import { setJokes } from './lib/tyrone'
 import { play, setSoundEnabled, wakeSound } from './lib/sound'
 import { dayOf } from './lib/daily'
 import { modernHash, readHash } from './lib/routes'
+import { getAccount, SignedOut } from './lib/cloud'
+import { quiet, syncNow, syncProblem } from './lib/sync'
 import { boardTheme, DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
 import { DailyPage } from './pages/DailyPage'
 import { GamesPage } from './pages/GamesPage'
@@ -23,6 +25,11 @@ const readRoute = () => {
   return readHash(now)
 }
 
+/** Zo lang wacht de site hooguit op je andere apparaat voordat hij verdergaat. */
+const PATIENCE = 4000
+/** Zo vaak kijkt hij of er iets nieuws te bewaren is. Zonder nieuws gaat er niets over internet. */
+const EVERY = 15_000
+
 interface Item { key: string; href: string; icon: IconName; text: Text; sub?: [href: string, text: Text, icon: IconName][] }
 const MENU: Item[] = [
   { key: 'home', href: '#/', icon: 'home', text: ['Home', 'Start'] },
@@ -39,15 +46,46 @@ export function App() {
   useEffect(() => {
     const onHash = () => { setRoute(readRoute()); scrollTo(0, 0) }
     addEventListener('hashchange', onHash)
-    getSettings().then(setSettings, () => setSettings(DEFAULT_SETTINGS))
     return () => removeEventListener('hashchange', onHash)
+  }, [])
+  // Ben je ingelogd, dan halen we eerst op wat je op je andere apparaat deed. Midden in een puzzel of partij verandert er niets.
+  const starting = useRef(true)
+  const [version, setVersion] = useState(0)
+  const [expired, setExpired] = useState(false)
+  async function refresh(open = true) {
+    const got = await syncNow(() => open && (starting.current || quiet(readRoute()))).catch(() => undefined)
+    setExpired(syncProblem() instanceof SignedOut)
+    if (!got?.pulled || starting.current) return
+    setSettings(await getSettings())
+    setVersion((n) => n + 1)
+  }
+  const soon = () => Promise.race([refresh(), new Promise((r) => setTimeout(r, PATIENCE))])
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      if (await getAccount().catch(() => undefined)) await soon()
+      starting.current = false
+      const now = await getSettings().catch(() => DEFAULT_SETTINGS)
+      if (live) setSettings(now)
+    })()
+    const save = () => { refresh(false) }, all = () => { refresh() }
+    const timer = setInterval(() => { if (!document.hidden) save() }, EVERY)
+    addEventListener('hashchange', all)
+    addEventListener('online', all)
+    return () => { live = false; clearInterval(timer); removeEventListener('hashchange', all); removeEventListener('online', all) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Op de telefoon blijft de site soms dagen open staan: op een nieuwe dag horen een nieuwe training en reeks.
   const [day, setDay] = useState(() => dayOf(new Date()))
   useEffect(() => {
-    const onShow = () => { if (!document.hidden) setDay(dayOf(new Date())) }
+    const onShow = async () => {
+      if (document.hidden) return void refresh(false)
+      if (await getAccount().catch(() => undefined)) await soon()
+      setDay(dayOf(new Date()))
+    }
     document.addEventListener('visibilitychange', onShow)
     return () => document.removeEventListener('visibilitychange', onShow)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => { if (settings) setSoundEnabled(settings.sound) }, [settings])
   useEffect(() => {
@@ -89,15 +127,16 @@ export function App() {
         </div>
       </aside>
       <main>
+        {expired && page !== 'settings' && <div className="notice reminder"><p>{t('Your login is no longer valid, so your devices are not being kept in step.', 'Je inlog geldt niet meer, dus je apparaten worden niet gelijk gehouden.')}</p><a className="button" href="#/settings">{t('Log in again', 'Opnieuw inloggen')}</a></div>}
         {page === 'game' && a ? <ReviewPage key={a} id={a} startPly={Math.max(0, Number(b) || 0)} playing={c === 'play'} settings={settings} onChange={change} />
           : page === 'puzzles' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'level' || a === 'rush' ? a : 'mistakes'} onlyGame={a === 'mistakes' ? b : undefined} first={a === 'level' ? b : undefined} settings={settings} onChange={change} />
-          : page === 'lessons' ? <LessonsPage category={a} item={b} settings={settings} />
-          : page === 'training' && a === 'today' ? <DailyPage key={b ?? day} part={b} settings={settings} onChange={change} />
+          : page === 'lessons' ? <LessonsPage key={b ? 'item' : `list-${version}`} category={a} item={b} settings={settings} />
+          : page === 'training' && a === 'today' ? <DailyPage key={b ?? `${day}-${version}`} part={b} settings={settings} onChange={change} />
           : page === 'training' ? <TrainingPage phase={a} item={b} sub={c} from={d} settings={settings} onChange={change} />
           : page === 'settings' ? <SettingsPage settings={settings} onChange={change} />
           : page === 'games' ? <GamesPage settings={settings} />
           : page === 'insights' ? <InsightsPage settings={settings} />
-          : <HomePage key={day} settings={settings} />}
+          : <HomePage key={`${day}-${version}`} settings={settings} />}
       </main>
     </div>
   )

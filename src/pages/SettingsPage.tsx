@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AccountCard } from '../components/AccountCard'
 import { backupMessage, saveBackup } from '../lib/backup'
 import { t, tr, type Lang, type Text } from '../lib/i18n'
 import { play, setSoundEnabled } from '../lib/sound'
@@ -69,10 +70,11 @@ export function SettingsPage({ settings, onChange }: { settings: Settings; onCha
           <small>{t('What Tyrone says in his green bubble. Off: only the chess explanation.', 'Wat Tyrone zegt in zijn groene wolkje. Uit: alleen de schaakuitleg.')}</small></span></label>
         <p className="muted">{t('Some English lines are spoken. Voice made with', 'Een paar Engelse zinnen zijn ingesproken. Stem gemaakt met')} <a href="https://elevenlabs.io" target="_blank" rel="noreferrer">elevenlabs.io</a>.</p>
       </fieldset>
+      <AccountCard />
       <section>
         <h2>{t('Backup', 'Back-up')}</h2>
-        <p className="muted">{t('Your reviews, lessons and puzzle progress are stored only in this browser. Download a backup to keep them or to take them to another device.',
-          'Je reviews, lessen en puzzelvoortgang staan alleen in deze browser. Download een back-up om ze te bewaren of mee te nemen naar een ander apparaat.')}</p>
+        <p className="muted">{t('Your reviews, lessons and puzzle progress are stored in this browser. Download a backup, so you always have a copy of your own.',
+          'Je reviews, lessen en puzzelvoortgang staan in deze browser. Download een back-up, dan heb je altijd zelf een kopie.')}</p>
         <div className="actions">
           <button onClick={download}>{t('Download backup', 'Back-up downloaden')}</button>
           <label className="button">{t('Restore backup', 'Back-up terugzetten')}<input className="sr" type="file" accept=".json,application/json" onChange={(e) => { restore(e.target.files?.[0]); e.target.value = '' }} /></label>

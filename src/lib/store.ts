@@ -186,15 +186,17 @@ export async function exportBackup(): Promise<string> {
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
+/** Hoort dit bij de gegevens die we bewaren, en heeft het de goede vorm? */
+export const validEntry = (k: string, v: unknown): v is object =>
+  BACKUP_KEY.test(k) && isObject(v) && (!k.startsWith('review:') || (Array.isArray(v.moves) && isObject(v.accuracy) && isObject(v.counts)))
+
 /** Controleert het bestand volledig voordat er iets wordt weggeschreven. */
 export function parseBackup(text: string): Record<string, object> {
   let file: unknown
   try { file = JSON.parse(text) } catch { throw new Error(t('This file is not a readable backup.', 'Dit bestand is geen leesbare back-up.')) }
   if (!isObject(file) || file.app !== 'schaaksite' || file.version !== 1 || !isObject(file.data))
     throw new Error(t('This is not a Chess Review backup.', 'Dit is geen back-up van Chess Review.'))
-  const bad = Object.entries(file.data).find(([k, v]) =>
-    !BACKUP_KEY.test(k) || !isObject(v) || (k.startsWith('review:') && (!Array.isArray(v.moves) || !isObject(v.accuracy) || !isObject(v.counts))))
-  if (bad) throw new Error(t('The backup is damaged. Nothing was changed.', 'De back-up is beschadigd. Er is niets gewijzigd.'))
+  if (Object.entries(file.data).some(([k, v]) => !validEntry(k, v))) throw new Error(t('The backup is damaged. Nothing was changed.', 'De back-up is beschadigd. Er is niets gewijzigd.'))
   return file.data as Record<string, object>
 }
 

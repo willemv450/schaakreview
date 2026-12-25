@@ -511,3 +511,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .today-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 .today-parts li { display: inline-flex; align-items: center; gap: .45rem; } .today-parts .icon { width: 20px; height: 20px; }
 @media (max-width: 640px) { .today-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .phases a { padding-inline: .6rem; } }
+
+/* Inloggen bij Instellingen */
+.login { display: grid; gap: .75rem; justify-items: start; }
+.login p { margin: 0; }
+.login label { display: grid; gap: .3rem; font-weight: 600; width: min(100%, 22rem); }
+.email { overflow-wrap: anywhere; }

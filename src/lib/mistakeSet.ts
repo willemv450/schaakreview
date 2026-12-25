@@ -82,10 +82,12 @@ export function setToday(s: MistakeSet): Puzzle[] {
 export function answerSet(s: MistakeSet, round: number, id: string, ok: boolean, ms: number, now: number, rnd: () => number = Math.random): MistakeSet {
   const last = s.rounds.at(-1)!
   if (round !== s.rounds.length - 1 || !last.order.includes(id) || last.answers[id]) return s
-  const filled: Round = { ...last, answers: { ...last.answers, [id]: { ok, ms } } }
-  const rounds = [...s.rounds.slice(0, -1), filled]
-  if (full(filled) && rounds.length < SET.rounds) rounds.push({ order: shuffled(filled.order, rnd), answers: {} })
-  return { ...s, at: now, rounds }
+  return fillRound({ ...s, at: now, rounds: [...s.rounds.slice(0, -1), { ...last, answers: { ...last.answers, [id]: { ok, ms } } }] }, rnd)
+}
+/** Is de laatste ronde vol, dan komt de volgende erbij. */
+export function fillRound(s: MistakeSet, rnd: () => number = Math.random): MistakeSet {
+  const last = s.rounds.at(-1)!
+  return full(last) && s.rounds.length < SET.rounds ? { ...s, rounds: [...s.rounds, { order: shuffled(last.order, rnd), answers: {} }] } : s
 }
 
 /** Uitslag van een volle ronde; null als die nog niet klaar is. */
