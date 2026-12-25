@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Chess } from 'chess.js'
-import type { Color } from '../lib/analysis'
-import { moveLabel } from '../lib/coach'
-import { Engine } from '../lib/engine'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Chess, type Square } from 'chess.js'
+import type { Color, PositionEval } from '../lib/analysis'
+import { compareMistake, evalText, moveLabel, type Shape } from '../lib/coach'
+import { Engine, evaluateMany } from '../lib/engine'
 import { prettySan } from '../lib/explain'
+import { culprit, judgeMoves, ownMoves, statusOf, undoTo, type Attempt, type FinishPart } from '../lib/finish'
 import { t, tr } from '../lib/i18n'
+import { FINISH } from '../lib/plan'
 import { outcome, pickReply, replay, STRENGTHS, strengthOf, takeBack, type Strength } from '../lib/play'
-import { uciOf } from '../lib/review'
+import { applyUci, uciOf } from '../lib/review'
 import { playMove } from '../lib/sound'
 import type { Settings } from '../lib/store'
 import { Board } from './Board'
@@ -15,9 +17,24 @@ import { Coach } from './Tyrone'
 
 const MOOD = { win: 'cheering', loss: 'disappointed', draw: 'happy' } as const
 
+/** Maak het af: Stockfish beoordeelt elke zet van je op volle sterkte, en het spel stopt als je het haalt of je voordeel weggeeft. */
+export interface Goal {
+  /** Waar je gebleven was. */
+  start: Attempt
+  save: (a: Attempt) => void
+  end: (how: NonNullable<FinishPart['ended']>) => void
+  ended?: FinishPart['ended']
+  /** Wanneer de stelling terugkomt, en de knop naar het volgende onderdeel. */
+  back: string
+  after: ReactNode
+}
+
+const arrow = (uci: string, color: Shape['color']): Shape => ({ from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, color })
+
 /** Vanaf een stelling verder spelen tegen Stockfish, op een sterkte die je zelf kiest. */
-export function PlayOut({ fen, me, intro, settings, onChange }: { fen: string; me: Color; intro: string; settings: Settings; onChange: (s: Settings) => void }) {
-  const [ucis, setUcis] = useState<string[]>([])
+export function PlayOut({ fen, me, intro, settings, onChange, goal }: { fen: string; me: Color; intro: string; settings: Settings; onChange: (s: Settings) => void; goal?: Goal }) {
+  const [game, setGame] = useState<Attempt>(() => (goal ? { ucis: goal.start.ucis, judged: goal.start.judged, helped: goal.start.helped } : { ucis: [], judged: [], helped: false }))
+  const { ucis } = game
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const engine = useRef<Engine | null>(null)
@@ -28,21 +45,56 @@ export function PlayOut({ fen, me, intro, settings, onChange }: { fen: string; m
   const chess = useMemo(() => replay(fen, ucis), [fen, ucis])
   const over = outcome(chess, me), mine = chess.turn() === me
   const moves = chess.history({ verbose: true }), last = moves.at(-1)
+  const status = goal ? statusOf(fen, me, game) : 'playing', closed = !!goal?.ended || status !== 'playing'
 
-  useEffect(() => () => { engine.current?.stop(); engine.current = null }, [])
+  function commit(next: Attempt) {
+    setGame(next)
+    goal?.save(next)
+  }
+  /** Eén engine doet alles na elkaar: twee tegelijk is te zwaar voor een telefoon. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve()), alive = useRef(true)
+  function ask(position: string, nodes: number, lines?: number): Promise<PositionEval> {
+    const run = queue.current.then(() => {
+      if (!alive.current) throw new DOMException('Stopped', 'AbortError')
+      return (engine.current ??= new Engine()).evaluate(position, nodes, lines)
+    })
+    queue.current = run.catch(() => {})
+    return run
+  }
+  /** Oordelen op volle sterkte, los van hoe sterk Stockfish speelt. */
+  const known = useRef(new Map<string, Promise<PositionEval>>())
+  function judge(position: string): Promise<PositionEval> {
+    const old = known.current.get(position)
+    if (old) return old
+    const run = ask(position, STRENGTHS.at(-1)!.nodes)
+    known.current.set(position, run)
+    run.catch(() => known.current.delete(position))
+    return run
+  }
+
   useEffect(() => {
-    if (over || mine) return
+    alive.current = true
+    return () => { alive.current = false; engine.current?.stop(); engine.current = null }
+  }, [])
+  // Terwijl jij nadenkt, bekijkt hij de stelling alvast. Dan hoef je na je zet minder lang te wachten.
+  useEffect(() => { if (goal && mine && !closed) judge(chess.fen()).catch(() => {}) }, [ucis, closed])
+  useEffect(() => { if (goal && !goal.ended && status === 'achieved') goal.end(game.helped ? 'helped' : 'clean') }, [status, goal?.ended])
+  useEffect(() => {
+    if (mine || closed || (over && !goal)) return
     let live = true, busy = true
     setError('')
     ;(async () => {
+      const pause = new Promise((r) => setTimeout(r, 450))
+      const now = goal ? await judgeMoves(fen, game, judge) : game
+      if (!live) return
+      if (goal && statusOf(fen, me, now) !== 'playing') { busy = false; commit(now); return }
       const level = chosen.current, { lines, nodes } = STRENGTHS[level - 1]
-      engine.current ??= new Engine()
-      const [answer] = await Promise.all([engine.current.evaluate(chess.fen(), nodes, lines), new Promise((r) => setTimeout(r, 450))])
+      const [answer] = await Promise.all([ask(chess.fen(), nodes, lines), pause])
       busy = false
       if (!live) return
       const uci = pickReply(answer.lines, chess.turn(), level)
       playMove(replay(fen, [...ucis, uci]).history().at(-1)!)
-      setUcis([...ucis, uci])
+      commit({ ...now, ucis: [...ucis, uci] })
     })().catch((e: Error) => { busy = false; engine.current?.stop(); engine.current = null; if (live) setError(e.message) })
     // Neem je terug terwijl hij nog denkt, dan stopt die berekening.
     return () => { live = false; if (busy) { engine.current?.stop(); engine.current = null } }
@@ -51,28 +103,63 @@ export function PlayOut({ fen, me, intro, settings, onChange }: { fen: string; m
   function onMove(uci: string) {
     const next = [...ucis, uci]
     playMove(replay(fen, next).history().at(-1)!)
-    setUcis(next)
+    commit({ ...game, ucis: next })
   }
+  const undo = (index: number) => commit(undoTo(game, index))
   const back = takeBack(fen, ucis, me)
   const title = over ? (over.kind === 'win' ? t('You won!', 'Je hebt gewonnen!') : over.kind === 'loss' ? t('You lost', 'Je hebt verloren') : t('Draw', 'Remise'))
     : mine ? t('Your move', 'Jij bent aan zet') : t('Stockfish is thinking…', 'Stockfish denkt na…')
 
+  // Weggegeven: het bord gaat terug naar de zet waarmee het misging.
+  const slip = status === 'lost' ? culprit(fen, me, game) : null, before = slip && replay(fen, ucis.slice(0, slip.index * 2)).fen()
+  const [why, setWhy] = useState('')
+  useEffect(() => {
+    setWhy('')
+    if (!slip || !before || slip.best === slip.played) return
+    const ctrl = new AbortController()
+    evaluateMany([before, applyUci(before, slip.best).after, applyUci(before, slip.played).after], ctrl.signal).then(([start, afterBest, afterPlayed]) => {
+      if (!ctrl.signal.aborted) setWhy(compareMistake(before, slip.best, slip.played, { before: start, afterBest, afterPlayed }).better.text)
+    }, () => {})
+    return () => ctrl.abort()
+  }, [before, slip?.played])
+  const marks = slip ? [arrow(slip.played, 'red'), ...(slip.best === slip.played ? [] : [arrow(slip.best, 'green')])] : undefined
+
+  function goalTalk() {
+    if (goal!.ended === 'stopped') return <Coach mood="calm" title={t('Enough for today', 'Genoeg voor vandaag')}><p>{goal!.back}</p></Coach>
+    if (status === 'achieved') return (
+      <Coach mood="cheering" tone="ok" title={game.helped ? t('Finished, with help', 'Gehaald, met hulp') : t('Finished!', 'Gehaald!')}>
+        <p>{over ? over.text : t(`After ${ownMoves(game)} moves you are still winning easily.`, `Na ${ownMoves(game)} zetten sta je nog steeds ruim gewonnen.`)} {goal!.back}</p>
+      </Coach>
+    )
+    if (slip && before) return (
+      <Coach mood="disappointed" tone="bad" title={t('Your advantage is gone', 'Je voordeel is weg')} note={t(`Before: ${evalText(slip.before, me)}. After: ${evalText(slip.after, me)}.`, `Ervoor: ${evalText(slip.before, me)}. Erna: ${evalText(slip.after, me)}.`)}>
+        <p>{over && `${over.text} `}{t(`${moveLabel(before, slip.played)} gave the most away.`, `Met ${moveLabel(before, slip.played)} gaf je het meeste weg.`)}{slip.best !== slip.played && t(` Better was ${moveLabel(before, slip.best)}.`, ` Beter was ${moveLabel(before, slip.best)}.`)} {why}</p>
+      </Coach>
+    )
+  }
+  /** Stoppen kan als je er echt niet uitkomt, niet meteen. */
+  const mayStop = !!goal && !goal.ended && status !== 'achieved' && (status === 'lost' || game.helped || ownMoves(game) >= FINISH.moves)
+
   return (
     <div className="review play">
       <section className="board-side">
-        <Board fen={chess.fen()} orientation={me} lastMove={last && uciOf(last)} onMove={mine && !over ? onMove : undefined} />
+        <Board fen={before ?? chess.fen()} orientation={me} lastMove={before ? undefined : last && uciOf(last)} shapes={marks} onMove={mine && !over && !closed ? onMove : undefined} />
       </section>
       <section className="panel">
         <p className="verdict-line"><Side color={me} /> <b>{me === 'w' ? t('You play White', 'Jij speelt wit') : t('You play Black', 'Jij speelt zwart')}</b></p>
         <div className="puzzle-talk">
-          <Coach mood={over ? MOOD[over.kind] : 'thinking'} tone={over?.kind === 'win' ? 'ok' : ''} title={title}>
+          {(goal && closed && goalTalk()) || <Coach mood={over ? MOOD[over.kind] : 'thinking'} tone={over?.kind === 'win' ? 'ok' : ''} title={title}>
             <p>{over ? `${over.text}${over.kind === 'loss' ? t(' Take a few moves back, or choose an easier level.', ' Neem een paar zetten terug, of kies een makkelijker niveau.') : ''}` : back !== ucis ? t('Playing on against Stockfish.', 'Je speelt verder tegen Stockfish.') : intro}</p>
-          </Coach>
+          </Coach>}
           {error && <div className="notice"><p>{error}</p><button onClick={() => setAttempt((n) => n + 1)}>{t('Try again', 'Opnieuw proberen')}</button></div>}
           <div className="actions">
-            <button disabled={back === ucis} onClick={() => setUcis(back)}>{t('Take back', 'Zet terugnemen')}</button>
-            <button disabled={back === ucis} onClick={() => setUcis([])}>{t('Start again', 'Opnieuw beginnen')}</button>
+            {goal && (goal.ended || status === 'achieved') ? goal.after : <>
+              <button className={slip ? 'primary' : ''} disabled={back === ucis} onClick={() => undo(slip ? slip.index : back.length / 2)}>{t('Take back', 'Zet terugnemen')}</button>
+              <button disabled={back === ucis} onClick={() => undo(0)}>{t('Start again', 'Opnieuw beginnen')}</button>
+              {mayStop && <button onClick={() => goal!.end('stopped')}>{t('Stop for today', 'Stoppen voor vandaag')}</button>}
+            </>}
           </div>
+          {goal && !closed && <p className="muted">{t(`Your moves: ${ownMoves(game)} of ${FINISH.moves}.`, `Je zetten: ${ownMoves(game)} van ${FINISH.moves}.`)} {game.helped ? t('This try counts as with help.', 'Deze poging telt als met hulp.') : t('Taking a move back or starting again counts as help.', 'Een zet terugnemen of opnieuw beginnen telt als hulp.')}</p>}
         </div>
         <label className="strength"><span>{t('Strength of Stockfish', 'Sterkte van Stockfish')}</span>
           <select value={strength} onChange={(e) => onChange({ ...settings, strength: strengthOf(+e.target.value) as Strength })}>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { PositionEval } from '../lib/analysis'
+import { stopwatch } from '../lib/mistakeSet'
 import { judge, type Puzzle, type Verdict } from '../lib/puzzles'
 import { compareMistake, engineNote, evalText, goodReason, keyReason, solutionSteps, wrongReason, type Shape, type Step } from '../lib/coach'
 import { browseTo, canMove, keyTarget } from '../lib/browse'
@@ -17,7 +18,7 @@ import { Coach, type Tone } from './Tyrone'
 import { Side } from './Side'
 
 type Phase = 'solve' | 'checking' | 'wrong' | 'reply' | 'done'
-interface Props { puzzle: Puzzle; onResult: (solved: boolean) => void; onNext: () => void; /** Tekst op de knop na afloop, als er geen volgende puzzel komt. */ nextLabel?: string; children?: ReactNode }
+interface Props { puzzle: Puzzle; /** `ms`: hoe lang je nadacht. */ onResult: (solved: boolean, ms: number) => void; /** Bij een eigen fout: laat de zet uit je partij pas na je antwoord zien. */ hidePlayed?: boolean; onNext: () => void; /** Tekst op de knop na afloop, als er geen volgende puzzel komt. */ nextLabel?: string; children?: ReactNode }
 interface Spot { fen: string; last?: string }
 /** Uitleg bij een goede zet. `at` is de stelling waar de pijlen bij horen. */
 interface Good { idea: string | null; text: string; note?: string; marks: Shape[]; at: number; moment: Moment }
@@ -36,7 +37,7 @@ const ARROW = { first: '⏮', previous: '◀', next: '▶', last: '⏭' }
  * Een puzzel telt als opgelost als alle zetten zonder fout of getoonde oplossing zijn gevonden.
  * De eerste twee hints hebben geen gevolgen; de derde laat de zet zien en telt daarom als een getoonde oplossing. Uitleg komt na het oordeel en blokkeert de bediening niet.
  */
-export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: Props) {
+export function PuzzleSolver({ puzzle, onResult, hidePlayed, onNext, nextLabel, children }: Props) {
   const side = useMemo(() => new Chess(puzzle.fen).turn(), [puzzle])
   const offset = puzzle.before ? 1 : 0
   const [history, setHistory] = useState<Spot[]>(() => [...(puzzle.before ? [{ fen: puzzle.before }] : []), { fen: puzzle.fen, last: puzzle.lastMove }])
@@ -66,6 +67,13 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     alive.current = true
     return () => { alive.current = false; clearTimeout(timer.current); work.current?.abort() }
   }, [])
+  const [watch] = useState(() => stopwatch())
+  useEffect(() => {
+    const onShow = () => (document.hidden ? watch.pause() : watch.resume())
+    onShow()
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [watch])
 
   const current = history.at(-1)!
   // Na de oplossing blader je door de oplossing zelf, zodat elke stap bij een stelling hoort.
@@ -90,7 +98,8 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     return () => removeEventListener('keydown', onKey)
   }, [go, at, spots.length])
 
-  const report = (solved: boolean) => { if (!reported.current) { reported.current = true; onResult(solved) } }
+  const report = (solved: boolean, ms = watch.read()) => { if (!reported.current) { reported.current = true; onResult(solved, Math.round(ms)) } }
+  const secret = !!hidePlayed && phase !== 'done' && !tries
   const expected = puzzle.solution[step]
 
   /** Uitleg die Stockfish nodig heeft. Het resultaat telt alleen zolang er geen nieuwe zet is gedaan. */
@@ -115,7 +124,8 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
   }
 
   async function play(uci: string) {
-    const fen = current.fen
+    // Het nakijken door Stockfish telt niet als denktijd.
+    const fen = current.fen, ms = watch.read()
     attempt.current++
     setPhase('checking')
     playMove(sanOf(fen, uci))
@@ -133,7 +143,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     if (verdict === 'wrong') {
       playSound('wrong', 0.1)
       setClean(false)
-      report(false)
+      report(false, ms)
       setTries((n) => n + 1)
       setMessage(uci === puzzle.mistake?.played ? t('That is what you played in the game too.', 'Dat speelde je in de partij ook.') : t('That is not the best move.', 'Dat is niet de beste zet.'))
       setWrong({ spots: [{ fen: after, last: uci }], text: loading(), marks: [], moment: 'wrong' })
@@ -159,7 +169,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     if (!reply || new Chess(after).isGameOver()) {
       setMessage(verdict === 'also-good' ? t(`Well found! The engine chose ${prettySan(sanOf(fen, expected))}, but your move is almost as strong.`, `Goed gevonden! De engine koos ${prettySan(sanOf(fen, expected))}, maar jouw zet is bijna even sterk.`) : clean ? t('Solved!', 'Opgelost!') : t('Found it!', 'Gevonden!'))
       playSound('right', 0.2)
-      report(clean)
+      report(clean, ms)
       setStep(step + 1)
       setPhase('done')
       finish()
@@ -259,7 +269,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
     if (phase === 'checking') return { mood: 'thinking', title: puzzle.mistake ? t('Checking…', 'Even nakijken…') : t('Let’s see…', 'Eens kijken…'), marks: [] }
     if (hint > 0) return { mood: MOOD.hint, title: t('Hint', 'Hint'), text: hintWords(current.fen, puzzle.solution.slice(step), puzzle.themes), note: hint === 3 ? t('This puzzle counts as not solved.', 'Deze puzzel telt als niet opgelost.') : undefined, says: hint === 1 ? saying('hint', `${puzzle.id}:${step}`) : null, marks: hintMarks(hint, expected) }
     if (good) return { mood: MOOD[good.moment], title: message, tag: good.idea, text: good.text, note: good.note, tone: 'ok', says: saying(good.moment, `${puzzle.id}:${good.at}`), marks: at === good.at ? good.marks : [] }
-    return { mood: 'thinking', title: message || (puzzle.mistake ? t('What was better?', 'Wat was beter?') : t('Find the best move.', 'Zoek de beste zet.')), marks: [] }
+    return { mood: 'thinking', title: message || (puzzle.mistake && !secret ? t('What was better?', 'Wat was beter?') : t('Find the best move.', 'Zoek de beste zet.')), marks: [] }
   }
   const say = speech()
 
@@ -280,7 +290,7 @@ export function PuzzleSolver({ puzzle, onResult, onNext, nextLabel, children }: 
       <section className="panel">
         <div className="puzzle-talk">
           <p className="verdict-line"><Side color={side} /> <b>{side === 'w' ? t('You play White', 'Jij speelt wit') : t('You play Black', 'Jij speelt zwart')}</b></p>
-          {puzzle.mistake && <p className="verdict-line"><Badge label={puzzle.mistake.label} /> {t('Here you played', 'Hier speelde je')} {prettySan(sanOf(puzzle.fen, puzzle.mistake.played))} ({labelName(puzzle.mistake.label).toLowerCase()}).</p>}
+          {puzzle.mistake && !secret && <p className="verdict-line"><Badge label={puzzle.mistake.label} /> {t('Here you played', 'Hier speelde je')} {prettySan(sanOf(puzzle.fen, puzzle.mistake.played))} ({labelName(puzzle.mistake.label).toLowerCase()}).</p>}
           <Coach mood={say.mood} title={say.title} tag={say.tag} note={say.note} says={say.says} tone={say.tone}>{say.text && <p>{say.text}</p>}</Coach>
           <div className="actions">
             {phase === 'done' ? <button className="primary" autoFocus onClick={onNext}>{nextLabel ?? t('Next puzzle', 'Volgende puzzel')}</button>

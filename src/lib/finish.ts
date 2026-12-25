@@ -1,9 +1,10 @@
 import { winFor, type Color, type PositionEval, type Score } from './analysis'
 import { colorOf, endCode, resultOf, sides, type Game, type Result } from './chesscom'
+import { t } from './i18n'
 import { FINISH, REPEAT_DAYS } from './plan'
 import { outcome, replay } from './play'
-import { addDays, afterLine, type Repeat } from './repeat'
-import type { GameReview } from './review'
+import { addDays, afterLine, daysUntil, type Repeat } from './repeat'
+import { terminalScore, type GameReview } from './review'
 
 /** Maak het af: speel een stelling uit die je in een eigen partij gewonnen had staan, maar niet won. */
 
@@ -62,6 +63,17 @@ export async function chooseWon({ games, notWon, username, won, today }: Choice,
 /** Je begint zelf, dus je eigen zetten zijn de eerste, derde, vijfde enzovoort. */
 export const ownMoves = (a: Attempt) => Math.ceil(a.ucis.length / 2)
 
+/** Beoordeelt je eigen zetten die nog geen oordeel hebben. `ask` rekent altijd op volle sterkte. */
+export async function judgeMoves(fen: string, a: Attempt, ask: (fen: string) => Promise<PositionEval>): Promise<Attempt> {
+  let out = a
+  while (out.judged.length < ownMoves(a)) {
+    const i = out.judged.length * 2, before = await ask(replay(fen, a.ucis.slice(0, i)).fen()), next = replay(fen, a.ucis.slice(0, i + 1))
+    const after = terminalScore(next) ?? (await ask(next.fen())).score
+    out = { ...out, judged: [...out.judged, { before: before.score, best: before.lines[0].uci, after }] }
+  }
+  return out
+}
+
 export function statusOf(fen: string, me: Color, a: Attempt): 'playing' | 'achieved' | 'lost' {
   const over = outcome(replay(fen, a.ucis), me)
   if (over?.kind === 'win') return 'achieved'
@@ -84,6 +96,13 @@ export function culprit(fen: string, me: Color, a: Attempt): Judged & { index: n
 /** Terug naar vlak voor je eigen zet met dit nummer (vanaf 0). Dat is hulp. */
 export const undoTo = (a: Attempt, index: number): Attempt => ({ ucis: a.ucis.slice(0, index * 2), judged: a.judged.slice(0, index), helped: true })
 
-/** Wanneer de stelling terugkomt. Anders dan een openingslijn komt hij ook na een mislukte eerste keer terug. */
+/** Zijn volgende beurt. Anders dan een openingslijn komt hij ook na een mislukte eerste keer terug. */
 export const afterTry = (old: Repeat | undefined, clean: boolean, today: string, at: number): Repeat =>
   afterLine(old, clean, today, at) ?? { step: 0, due: addDays(today, REPEAT_DAYS[0]), at }
+
+/** Wanneer de stelling terugkomt, in één zin. */
+export function backText(due: string, today: string): string {
+  if (!due) return t('You won it again after 1, 3, 7 and 14 days, so this position is finished.', 'Je won hem opnieuw na 1, 3, 7 en 14 dagen, dus deze stelling is klaar.')
+  const n = daysUntil(due, today)
+  return n <= 1 ? t('This position comes back tomorrow.', 'Deze stelling komt morgen terug.') : t(`This position comes back in ${n} days.`, `Deze stelling komt over ${n} dagen terug.`)
+}

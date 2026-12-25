@@ -1,9 +1,13 @@
 import { del, entries, get, set, update } from 'idb-keyval'
 import type { Color, Label } from './analysis'
-import { addResult, alsoDone, complete, dayOf, type Days, type Practiced, type Session, type ThemeStats } from './daily'
+import { winFor } from './analysis'
+import { addResult, alsoDone, complete, dayOf, finishPart, type Days, type Known, type Practiced, type Session, type ThemeStats } from './daily'
 import { factsOf, type GameFacts } from './facts'
+import { afterTry, type FinishPart, type Won, type WonPositions } from './finish'
 import { t, type Lang, type Text } from './i18n'
 import type { LessonState, LessonStates } from './lessons/types'
+import { answerSet, carried, chooseSet, createSet, finished, mergeSet, unsure, type MistakeSet } from './mistakeSet'
+import { SET } from './plan'
 import type { GameReview } from './review'
 import { strengthOf, type Strength } from './play'
 import { afterLine, dueLines, mergeRepeats, repeatOf, type DueLine, type Repeat, type Repeats } from './repeat'
@@ -133,7 +137,41 @@ export async function updateSession(change: (s: Session) => Session, now = new D
   return after
 }
 
-const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt|puzzleRush|openingReviews)$/
+/** Je set met eigen fouten. */
+export const getSet = () => get<MistakeSet>('mistakeSet')
+/** De lopende set, of een nieuwe als de vorige klaar is. Leeg bij te weinig geschikte fouten. */
+export async function currentSet(k: Known, now = Date.now(), read: typeof getReview = getReview): Promise<MistakeSet | undefined> {
+  const old = await getSet()
+  if (old && !finished(old)) return old
+  const winBefore: Record<string, number> = {}
+  for (const [id, plies] of Object.entries(unsure(k))) {
+    const review = await read(id)
+    for (const ply of plies) { const m = review?.moves[ply]; if (m?.scoreBefore) winBefore[`${id}:${ply}`] = winFor(m.scoreBefore, m.color) }
+  }
+  const items = chooseSet(k, winBefore, carried(old))
+  if (items.length < SET.min) return undefined
+  const fresh = createSet(items, now)
+  await set('mistakeSet', fresh)
+  return fresh
+}
+export const recordSet = (round: number, id: string, ok: boolean, ms: number, now = Date.now()) => update<MistakeSet | undefined>('mistakeSet', (s) => s && answerSet(s, round, id, ok, ms, now))
+
+/** Je gewonnen stellingen en wanneer ze terugkomen, per partij. */
+export const getWon = async () => (await get<WonPositions>('wonPositions')) ?? {}
+/** Rondt de gewonnen stelling van vandaag af. Alleen zonder hulp gaat hij een stap verder. */
+export async function endWon(p: FinishPart, how: NonNullable<FinishPart['ended']>, now = new Date()): Promise<Won> {
+  const { ply, fen, me, score } = p
+  let next!: Won
+  await update<WonPositions>('wonPositions', (old = {}) => {
+    const { step, due, at } = afterTry(old[p.game], how === 'clean', dayOf(now), now.getTime())
+    next = { step, due, at, ply, fen, me, score }
+    return { ...old, [p.game]: next }
+  })
+  await updateSession(finishPart('finish', now.getTime(), how), now)
+  return next
+}
+
+const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt|puzzleRush|openingReviews|mistakeSet|wonPositions)$/
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
 const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts', 'trainingDays', 'practicedAt']
 
@@ -166,6 +204,8 @@ export async function importBackup(text: string): Promise<number> {
     // Een oudere training uit de back-up mag die van vandaag niet wissen.
     if (key === 'trainingSession') await update<Session>(key, (old) => (old && old.createdAt > (value as Session).createdAt ? old : value as Session))
     else if (key === 'openingReviews') await update<Repeats>(key, (old) => mergeRepeats(old, value as Repeats))
+    else if (key === 'wonPositions') await update<WonPositions>(key, (old) => mergeRepeats(old, value as WonPositions))
+    else if (key === 'mistakeSet') await update<MistakeSet>(key, (old) => mergeSet(old, value as MistakeSet))
     else if (key === 'puzzleRush') await update<RushRecords>(key, (old) => mergeRush(old, value as RushRecords))
     else await (MERGED.includes(key) ? update(key, (old) => ({ ...(old as object), ...value })) : set(key, value))
   return Object.keys(data).filter((k) => k.startsWith('review:')).length

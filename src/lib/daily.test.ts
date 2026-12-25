@@ -289,7 +289,7 @@ describe('opslag', () => {
   })
   it('telt mee wat je buiten de training om doet: de les, de variant en het eindspel van vandaag', async () => {
     const s = await make(), today = s.day
-    const { id } = s.parts[3], { item } = s.parts[2]
+    const { id } = s.parts[3] as LessonPart, { item } = s.parts[2]
     expect(alsoDone(id, 7, today)(s).parts[3].doneAt).toBe(7)
     expect(alsoDone(item, 8, today)(s).parts[2].doneAt).toBe(8)
     const play = { ...s, parts: [s.parts[0], s.parts[1], s.parts[2], { kind: 'lesson', type: 'play', id: ENDGAMES[0].id, why: null }] } as Session
@@ -302,9 +302,10 @@ describe('opslag', () => {
   it('zet een les van de lessenpagina en een geoefende variant meteen in de training', async () => {
     const s = await make(known(), undefined, new Date())
     await saveSession(s)
-    await saveLesson(s.parts[3].id, { step: 2 })
+    const { id } = s.parts[3] as LessonPart
+    await saveLesson(id, { step: 2 })
     expect((await getDaily()).session!.parts[3].doneAt).toBeUndefined()
-    await saveLesson(s.parts[3].id, { doneAt: 77, score: 2 })
+    await saveLesson(id, { doneAt: 77, score: 2 })
     await recordPracticed(s.parts[2].item)
     expect((await getDaily()).session!.parts.map((p) => partDone(p))).toEqual([false, false, true, true])
     expect(Object.keys(await getPracticed())).toEqual([s.parts[2].item])

@@ -122,7 +122,7 @@ function GamesCard({ username, games, syncing, error, retry, summaries }: { user
   )
 }
 
-const KINDS: PartKind[] = ['mistakes', 'theme', 'opening', 'lesson']
+const KINDS: PartKind[] = ['set', 'theme', 'opening', 'finish']
 
 /** De training van vandaag: wat er klaar is en je reeks. De training zelf wordt pas gemaakt als je hem opent. */
 function TodayCard({ saved }: { saved: Saved | null }) {
@@ -132,7 +132,7 @@ function TodayCard({ saved }: { saved: Saved | null }) {
   const done = session?.parts.filter(partDone).length ?? 0
   const text = ready ? t('Finished for today. There is a new training tomorrow.', 'Klaar voor vandaag. Morgen staat er een nieuwe.')
     : busy ? t(`${done} of 4 parts done. Pick up where you left off.`, `${done} van 4 onderdelen klaar. Ga verder waar je was.`)
-    : t('Four short parts, chosen from your own games. 10 to 20 minutes.', 'Vier korte onderdelen, gekozen uit je eigen partijen. 10 tot 20 minuten.')
+    : t('Four short parts, chosen from your own games. 15 to 20 minutes.', 'Vier korte onderdelen, gekozen uit je eigen partijen. 15 tot 20 minuten.')
   return (
     <section className="home-card today-card">
       <h2><Icon name="today" />{t('Today’s training', 'Training van vandaag')}</h2>

@@ -28,12 +28,18 @@ export function afterLine(old: Repeat | undefined, flawless: boolean, today: str
   return { step, due: step < STEPS.length ? addDays(today, STEPS[step]) : '', at }
 }
 
+/** Hoeveel dagen het nog duurt; hooguit 99. */
+export function daysUntil(due: string, today: string): number {
+  let n = 0
+  while (n < 99 && addDays(today, n) < due) n++
+  return n
+}
+
 /** Wanneer een lijn terugkomt, in één zin. Leeg als hij nog niet geleerd is. */
 export function whenBack(r: Repeat | undefined, today: string): string {
   if (!r) return ''
   if (!r.due) return t('You repeated this line after 1, 3, 7 and 14 days, so it is finished.', 'Je herhaalde deze variant na 1, 3, 7 en 14 dagen, dus hij is klaar.')
-  let n = 0
-  while (n < 99 && addDays(today, n) < r.due) n++
+  const n = daysUntil(r.due, today)
   return n <= 1 ? t('This line comes back tomorrow.', 'Deze variant komt morgen terug.') : t(`This line comes back in ${n} days.`, `Deze variant komt over ${n} dagen terug.`)
 }
 
@@ -51,7 +57,7 @@ export function dueLines(input: RepeatInput, side: 'both' | Color, today: string
 }
 
 /** Per lijn de nieuwste, zodat een oudere back-up je schema niet terugzet. */
-export function mergeRepeats(a: Repeats = {}, b: Repeats = {}): Repeats {
+export function mergeRepeats<R extends Repeat>(a: Record<string, R> = {}, b: Record<string, R> = {}): Record<string, R> {
   const out = { ...a }
   for (const [key, r] of Object.entries(b)) if (!out[key] || r.at > out[key].at) out[key] = r
   return out

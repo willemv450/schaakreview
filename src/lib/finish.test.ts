@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Color, PositionEval, Score } from './analysis'
 import type { Game } from './chesscom'
-import { afterTry, chooseWon, culprit, statusOf, undoTo, winningTurns, type Attempt, type Judged, type Won } from './finish'
+import { afterTry, backText, chooseWon, culprit, judgeMoves, statusOf, undoTo, winningTurns, type Attempt, type Judged, type Won } from './finish'
 import type { GameReview } from './review'
 
 const cp = (pawns: number): Score => ({ kind: 'cp', value: pawns * 100 })
@@ -127,7 +127,33 @@ describe('de zet die het voordeel weggaf', () => {
   })
 })
 
+describe('je zet beoordelen', () => {
+  const evals = (map: Record<string, PositionEval>) => { const asked: string[] = []; return { asked, ask: async (fen: string) => { asked.push(fen); const e = map[fen.split(' ').slice(0, 2).join(' ')]; if (!e) throw new Error(`onverwacht: ${fen}`); return e } } }
+  const line = (uci: string, score: Score): PositionEval => ({ score, lines: [{ uci, pv: [uci], score }] })
+  it('onthoudt het oordeel ervoor, de beste zet en het oordeel erna', async () => {
+    const { ask } = evals({ '4k3/8/8/8/8/8/8/R2QK3 w': line('d1d7', cp(9)), '4k3/8/8/8/8/8/R7/3QK3 b': line('e8f8', cp(8)) })
+    expect(await judgeMoves(FEN, { ucis: ['a1a2'], judged: [], helped: true }, ask)).toEqual({ ucis: ['a1a2'], judged: [{ before: cp(9), best: 'd1d7', after: cp(8) }], helped: true })
+  })
+  it('beoordeelt alleen wat nog niet beoordeeld is', async () => {
+    const { ask, asked } = evals({})
+    const a: Attempt = { ucis: ['a1a2', 'e8f8'], judged: [judged(8)], helped: false }
+    expect(await judgeMoves(FEN, a, ask)).toBe(a)
+    expect(asked).toEqual([])
+  })
+  it('geeft remise door herhaling het oordeel 0, wat Stockfish er ook van vindt', async () => {
+    const ucis = ['a1a2', 'e8f8', 'a2a1', 'f8e8', 'a1a2', 'e8f8', 'a2a1', 'f8e8', 'a1a2']
+    const { ask } = evals({ '4k3/8/8/8/8/8/8/R2QK3 w': line('d1d7', cp(9)), '4k3/8/8/8/8/8/R7/3QK3 b': line('e8f8', cp(8)) })
+    const a = await judgeMoves(FEN, { ucis, judged: [judged(9), judged(9), judged(9), judged(9)], helped: false }, ask)
+    expect([a.judged[4].after, statusOf(FEN, 'w', a)]).toEqual([cp(0), 'lost'])
+  })
+})
+
 describe('herhalen', () => {
+  it('zegt wanneer de stelling terugkomt', () => {
+    expect(backText('2026-12-26', '2026-12-25')).toContain('tomorrow')
+    expect(backText('2027-01-01', '2026-12-25')).toContain('7 days')
+    expect(backText('', '2026-12-25')).toContain('finished')
+  })
   it('komt zonder hulp terug na 1, 3, 7 en 14 dagen, en is dan klaar', () => {
     let r = afterTry(undefined, true, '2026-12-25', 1)
     const due = [r.due]

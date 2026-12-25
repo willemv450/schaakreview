@@ -92,7 +92,7 @@ export function App() {
         {page === 'game' && a ? <ReviewPage key={a} id={a} startPly={Math.max(0, Number(b) || 0)} playing={c === 'play'} settings={settings} onChange={change} />
           : page === 'puzzles' ? <PuzzlesPage key={`${a}/${b}`} tab={a === 'level' || a === 'rush' ? a : 'mistakes'} onlyGame={a === 'mistakes' ? b : undefined} first={a === 'level' ? b : undefined} settings={settings} onChange={change} />
           : page === 'lessons' ? <LessonsPage category={a} item={b} settings={settings} />
-          : page === 'training' && a === 'today' ? <DailyPage key={b ?? day} part={b} settings={settings} />
+          : page === 'training' && a === 'today' ? <DailyPage key={b ?? day} part={b} settings={settings} onChange={change} />
           : page === 'training' ? <TrainingPage phase={a} item={b} sub={c} from={d} settings={settings} onChange={change} />
           : page === 'settings' ? <SettingsPage settings={settings} onChange={change} />
           : page === 'games' ? <GamesPage settings={settings} />

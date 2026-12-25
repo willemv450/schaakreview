@@ -503,6 +503,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .parts .icon { color: var(--accent); }
 .parts span { display: grid; gap: .1rem; min-width: 0; }
 .parts b { font-size: 1.05rem; }
+.rounds { width: 100%; max-width: 420px; border-collapse: collapse; }
+.rounds th, .rounds td { padding: .45rem .3rem; text-align: right; font-weight: 400; border-bottom: 1px solid var(--line); }
+.rounds th:first-child { text-align: left; } .rounds thead th { color: var(--muted); font-size: .9rem; }
 .today-card { grid-column: 1 / -1; border-color: #3c6b55; } .today-card > p { margin: 0; }
 .today-card .home-actions { align-items: center; gap: .5rem 1rem; }
 .today-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
