@@ -4,10 +4,11 @@ import { setLang, t, tr, type Text } from './lib/i18n'
 import { setJokes } from './lib/tyrone'
 import { play, setSoundEnabled, wakeSound } from './lib/sound'
 import { dayOf } from './lib/daily'
-import { modernHash, readHash } from './lib/routes'
+import { BOT_HREF, modernHash, readHash } from './lib/routes'
 import { getAccount, SignedOut } from './lib/cloud'
 import { quiet, syncNow, syncProblem } from './lib/sync'
 import { boardTheme, DEFAULT_SETTINGS, getSettings, saveSettings, type Settings } from './lib/store'
+import { BotPage } from './pages/BotPage'
 import { DailyPage } from './pages/DailyPage'
 import { GamesPage } from './pages/GamesPage'
 import { HomePage } from './pages/HomePage'
@@ -33,7 +34,7 @@ const EVERY = 15_000
 interface Item { key: string; href: string; icon: IconName; text: Text; sub?: [href: string, text: Text, icon: IconName][] }
 const MENU: Item[] = [
   { key: 'home', href: '#/', icon: 'home', text: ['Home', 'Start'] },
-  { key: 'games', href: '#/games', icon: 'games', text: ['Games', 'Partijen'] },
+  { key: 'games', href: '#/games', icon: 'games', text: ['Games', 'Partijen'], sub: [['#/games', ['My games', 'Mijn partijen'], 'games'], [BOT_HREF, ['Play the bot', 'Tegen de bot'], 'masters']] },
   { key: 'puzzles', href: '#/puzzles/mistakes', icon: 'puzzle', text: ['Puzzles', 'Puzzels'], sub: [['#/puzzles/mistakes', ['My mistakes', 'Mijn fouten'], 'mistakes'], ['#/puzzles/level', ['At your level', 'Op jouw niveau'], 'level'], ['#/puzzles/rush', ['Puzzle Rush', 'Puzzle Rush'], 'tempo']] },
   { key: 'training', href: '#/lessons', icon: 'training', text: ['Training', 'Training'], sub: [['#/training/today', ['Today', 'Vandaag'], 'today'], ['#/lessons', ['Lessons', 'Lessen'], 'lessons'], ['#/training/middlegame', ['Middlegame', 'Middenspel'], 'middlegame'], ['#/training/endgame', ['Endgame', 'Eindspel'], 'endgame']] },
   { key: 'insights', href: '#/insights', icon: 'insights', text: ['Insights', 'Inzichten'] },
@@ -102,7 +103,7 @@ export function App() {
   const [page, a = '', b, c, d] = route
   const section = !page ? 'home' : page === 'game' ? 'games' : page === 'lessons' ? 'training' : page
   // De openingen horen bij de lessen, maar hebben hun eigen adres.
-  const here = page === 'lessons' || (page === 'training' && a === 'openings') ? '#/lessons' : `#/${page}/${a}`
+  const here = page === 'lessons' || (page === 'training' && a === 'openings') ? '#/lessons' : `#/${page}${a && `/${a}`}`
 
   return (
     <div className="shell" data-board={boardTheme(settings.board)}>
@@ -134,6 +135,7 @@ export function App() {
           : page === 'training' && a === 'today' ? <DailyPage key={b ?? `${day}-${version}`} part={b} settings={settings} onChange={change} />
           : page === 'training' ? <TrainingPage phase={a} item={b} sub={c} from={d} settings={settings} onChange={change} />
           : page === 'settings' ? <SettingsPage settings={settings} onChange={change} />
+          : page === 'games' && a === 'bot' ? <BotPage key={b ?? 'choose'} playing={b === 'play'} settings={settings} onChange={change} />
           : page === 'games' ? <GamesPage settings={settings} />
           : page === 'insights' ? <InsightsPage settings={settings} />
           : <HomePage key={`${day}-${version}`} settings={settings} />}

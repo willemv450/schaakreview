@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Chess, type Square } from 'chess.js'
 import type { Color, PositionEval } from '../lib/analysis'
+import { botMoment } from '../lib/bot'
 import { compareMistake, evalText, moveLabel, type Shape } from '../lib/coach'
 import { Engine, evaluateMany } from '../lib/engine'
 import { prettySan } from '../lib/explain'
@@ -11,6 +12,7 @@ import { outcome, pickReply, replay, STRENGTHS, strengthOf, takeBack, type Stren
 import { applyUci, uciOf } from '../lib/review'
 import { playMove } from '../lib/sound'
 import type { Settings } from '../lib/store'
+import { MOOD as FACE, saying } from '../lib/tyrone'
 import { Board } from './Board'
 import { Side } from './Side'
 import { Coach } from './Tyrone'
@@ -29,27 +31,42 @@ export interface Goal {
   after: ReactNode
 }
 
+/** Een hele partij tegen Coach Tyrone: vast niveau, en Tyrone zegt af en toe iets. */
+export interface Bot {
+  id: string
+  /** Waar je gebleven was. */
+  start: Attempt
+  strength: Strength
+  resigned: boolean
+  save: (a: Attempt) => void
+  resign: () => void
+  /** De knoppen na afloop. */
+  after: ReactNode
+}
+
 const arrow = (uci: string, color: Shape['color']): Shape => ({ from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, color })
 
 /** Vanaf een stelling verder spelen tegen Stockfish, op een sterkte die je zelf kiest. */
-export function PlayOut({ fen, me, intro, settings, onChange, goal }: { fen: string; me: Color; intro: string; settings: Settings; onChange: (s: Settings) => void; goal?: Goal }) {
-  const [game, setGame] = useState<Attempt>(() => (goal ? { ucis: goal.start.ucis, judged: goal.start.judged, helped: goal.start.helped } : { ucis: [], judged: [], helped: false }))
+export function PlayOut({ fen, me, intro, settings, onChange, goal, bot }: { fen: string; me: Color; intro: string; settings: Settings; onChange: (s: Settings) => void; goal?: Goal; bot?: Bot }) {
+  const from = goal?.start ?? bot?.start
+  const [game, setGame] = useState<Attempt>(() => (from ? { ucis: from.ucis, judged: from.judged, helped: from.helped } : { ucis: [], judged: [], helped: false }))
   const { ucis } = game
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const engine = useRef<Engine | null>(null)
-  const strength = strengthOf(settings.strength)
+  const strength = bot?.strength ?? strengthOf(settings.strength)
   const chosen = useRef(strength)
   chosen.current = strength
 
   const chess = useMemo(() => replay(fen, ucis), [fen, ucis])
-  const over = outcome(chess, me), mine = chess.turn() === me
+  const over = bot?.resigned ? { kind: 'loss' as const, text: t('You resigned.', 'Je gaf op.') } : outcome(chess, me, bot ? 'Tyrone' : undefined), mine = chess.turn() === me
   const moves = chess.history({ verbose: true }), last = moves.at(-1)
-  const status = goal ? statusOf(fen, me, game) : 'playing', closed = !!goal?.ended || status !== 'playing'
+  const status = goal ? statusOf(fen, me, game) : 'playing', closed = !!goal?.ended || !!bot?.resigned || status !== 'playing'
 
   function commit(next: Attempt) {
     setGame(next)
     goal?.save(next)
+    bot?.save(next)
   }
   /** Eén engine doet alles na elkaar: twee tegelijk is te zwaar voor een telefoon. */
   const queue = useRef<Promise<unknown>>(Promise.resolve()), alive = useRef(true)
@@ -98,7 +115,7 @@ export function PlayOut({ fen, me, intro, settings, onChange, goal }: { fen: str
     })().catch((e: Error) => { busy = false; engine.current?.stop(); engine.current = null; if (live) setError(e.message) })
     // Neem je terug terwijl hij nog denkt, dan stopt die berekening.
     return () => { live = false; if (busy) { engine.current?.stop(); engine.current = null } }
-  }, [ucis, attempt])
+  }, [ucis, attempt, bot?.resigned])
 
   function onMove(uci: string) {
     const next = [...ucis, uci]
@@ -108,7 +125,7 @@ export function PlayOut({ fen, me, intro, settings, onChange, goal }: { fen: str
   const undo = (index: number) => commit(undoTo(game, index))
   const back = takeBack(fen, ucis, me)
   const title = over ? (over.kind === 'win' ? t('You won!', 'Je hebt gewonnen!') : over.kind === 'loss' ? t('You lost', 'Je hebt verloren') : t('Draw', 'Remise'))
-    : mine ? t('Your move', 'Jij bent aan zet') : t('Stockfish is thinking…', 'Stockfish denkt na…')
+    : mine ? t('Your move', 'Jij bent aan zet') : bot ? t('Tyrone is thinking…', 'Tyrone denkt na…') : t('Stockfish is thinking…', 'Stockfish denkt na…')
 
   // Weggegeven: het bord gaat terug naar de zet waarmee het misging.
   const slip = status === 'lost' ? culprit(fen, me, game) : null, before = slip && replay(fen, ucis.slice(0, slip.index * 2)).fen()
@@ -137,6 +154,17 @@ export function PlayOut({ fen, me, intro, settings, onChange, goal }: { fen: str
       </Coach>
     )
   }
+  const moment = useMemo(() => bot && (bot.resigned ? 'bye' : botMoment(moves, me)), [ucis, bot?.resigned])
+  function botTalk() {
+    return (
+      <Coach mood={moment ? FACE[moment] : mine ? 'happy' : 'thinking'} tone={over?.kind === 'win' ? 'ok' : ''} title={title} says={moment ? saying(moment, `${bot!.id}:${moment === 'greeting' ? '' : ucis.length}`) : null}>
+        <p>{over ? over.text : moment === 'greeting' ? intro : t(`Move ${Math.floor(ucis.length / 2) + 1}.`, `Zet ${Math.floor(ucis.length / 2) + 1}.`)}</p>
+      </Coach>
+    )
+  }
+  const [sure, setSure] = useState(false)
+  useEffect(() => setSure(false), [ucis])
+
   /** Stoppen kan als je er echt niet uitkomt, niet meteen. */
   const mayStop = !!goal && !goal.ended && status !== 'achieved' && (status === 'lost' || game.helped || ownMoves(game) >= FINISH.moves)
 
@@ -148,24 +176,25 @@ export function PlayOut({ fen, me, intro, settings, onChange, goal }: { fen: str
       <section className="panel">
         <p className="verdict-line"><Side color={me} /> <b>{me === 'w' ? t('You play White', 'Jij speelt wit') : t('You play Black', 'Jij speelt zwart')}</b></p>
         <div className="puzzle-talk">
-          {(goal && closed && goalTalk()) || <Coach mood={over ? MOOD[over.kind] : 'thinking'} tone={over?.kind === 'win' ? 'ok' : ''} title={title}>
+          {(goal && closed && goalTalk()) || (bot && botTalk()) || <Coach mood={over ? MOOD[over.kind] : 'thinking'} tone={over?.kind === 'win' ? 'ok' : ''} title={title}>
             <p>{over ? `${over.text}${over.kind === 'loss' ? t(' Take a few moves back, or choose an easier level.', ' Neem een paar zetten terug, of kies een makkelijker niveau.') : ''}` : back !== ucis ? t('Playing on against Stockfish.', 'Je speelt verder tegen Stockfish.') : intro}</p>
           </Coach>}
           {error && <div className="notice"><p>{error}</p><button onClick={() => setAttempt((n) => n + 1)}>{t('Try again', 'Opnieuw proberen')}</button></div>}
           <div className="actions">
-            {goal && (goal.ended || status === 'achieved') ? goal.after : <>
+            {goal && (goal.ended || status === 'achieved') ? goal.after : bot && over ? bot.after : <>
               <button className={slip ? 'primary' : ''} disabled={back === ucis} onClick={() => undo(slip ? slip.index : back.length / 2)}>{t('Take back', 'Zet terugnemen')}</button>
               <button disabled={back === ucis} onClick={() => undo(0)}>{t('Start again', 'Opnieuw beginnen')}</button>
               {mayStop && <button onClick={() => goal!.end('stopped')}>{t('Stop for today', 'Stoppen voor vandaag')}</button>}
+              {bot && <button disabled={back === ucis} onClick={() => (sure ? bot.resign() : setSure(true))}>{sure ? t('Yes, resign', 'Ja, ik geef op') : t('Resign', 'Opgeven')}</button>}
             </>}
           </div>
           {goal && !closed && <p className="muted">{t(`Your moves: ${ownMoves(game)} of ${FINISH.moves}.`, `Je zetten: ${ownMoves(game)} van ${FINISH.moves}.`)} {game.helped ? t('This try counts as with help.', 'Deze poging telt als met hulp.') : t('Taking a move back or starting again counts as help.', 'Een zet terugnemen of opnieuw beginnen telt als hulp.')}</p>}
         </div>
-        <label className="strength"><span>{t('Strength of Stockfish', 'Sterkte van Stockfish')}</span>
+        {bot ? <p className="muted">{t('Level', 'Niveau')}: {tr(STRENGTHS[strength - 1].name)}.</p> : <label className="strength"><span>{t('Strength of Stockfish', 'Sterkte van Stockfish')}</span>
           <select value={strength} onChange={(e) => onChange({ ...settings, strength: strengthOf(+e.target.value) as Strength })}>
             {STRENGTHS.map((s, i) => <option key={i} value={i + 1}>{tr(s.name)}</option>)}
           </select>
-        </label>
+        </label>}
         {moves.length > 0 && <p className="played">{moves.map((m, i) => <span key={i}>{m.color === 'w' || !i ? moveLabel(m.before, uciOf(m)) : prettySan(m.san)}</span>)}</p>}
       </section>
     </div>

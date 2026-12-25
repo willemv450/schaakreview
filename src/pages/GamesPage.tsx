@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { colorOf, dayFormat, endReason, openingOf, RESULT, resultOf, sides, SPEED, speedName } from '../lib/chesscom'
 import { t, tr } from '../lib/i18n'
+import { BOT_HREF } from '../lib/routes'
 import { getSummaries, type Settings, type Summary } from '../lib/store'
 import { Badge } from '../components/labels'
 import { useGames } from '../components/useGames'
@@ -41,6 +42,7 @@ export function GamesPage({ settings: { username } }: { settings: Settings }) {
         <h1>{t('My games', 'Mijn partijen')}</h1>
         <p className="muted" role="status">{syncing && username ? t('Fetching new games…', 'Nieuwe partijen ophalen…') : games ? t(`${games.length} games by ${username}`, `${games.length} partijen van ${username}`) : ''}</p>
       </div>
+      <p><a className="button" href={BOT_HREF}>{t('Play against Coach Tyrone', 'Speel tegen Coach Tyrone')}</a></p>
       {!username && <div className="notice"><p>{t('First enter your chess.com username, or restore a backup.', 'Vul eerst je gebruikersnaam van chess.com in, of zet een back-up terug.')}</p><a className="button primary" href="#/settings">{t('Go to Settings', 'Naar Instellingen')}</a></div>}
       {error && <div className="notice"><p>{error}</p><button onClick={retry}>{t('Try again', 'Opnieuw proberen')}</button></div>}
 

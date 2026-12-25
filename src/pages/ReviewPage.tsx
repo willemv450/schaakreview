@@ -8,9 +8,10 @@ import { prettySan, reviewSay } from '../lib/explain'
 import { t, tr } from '../lib/i18n'
 import { applyUci, REVIEW_VERSION, uciOf, type GameReview, type ReviewMove } from '../lib/review'
 import { playMove } from '../lib/sound'
-import { getReview, saveReview, type Settings } from '../lib/store'
+import { asGame, isBot } from '../lib/bot'
+import { getBots, getReview, saveReview, type Settings } from '../lib/store'
 import { lessonFor } from '../lib/openings'
-import { openingHref, playGameHref } from '../lib/routes'
+import { BOT_HREF, openingHref, playGameHref } from '../lib/routes'
 import { Board } from '../components/Board'
 import { PlayLink, PlayOut } from '../components/PlayOut'
 import { EvalGraph } from '../components/EvalGraph'
@@ -20,6 +21,11 @@ import { reviewMood, saying, type Mood, type Moment } from '../lib/tyrone'
 import { Side } from '../components/Side'
 
 async function findGame(id: string, username: string, signal: AbortSignal): Promise<Game> {
+  if (isBot(id)) {
+    const mine = (await getBots()).done.find((g) => g.id === id)
+    if (!mine) throw new Error(t('This game is no longer kept. Only your last 20 games against the bot are.', 'Deze partij is niet meer bewaard. Alleen je laatste 20 partijen tegen de bot blijven staan.'))
+    return asGame(mine, username)
+  }
   const find = (g: Game[]) => g.find((x) => x.id === id)
   const known = find(await cachedGames(username))
   if (known) return known
@@ -31,7 +37,9 @@ async function findGame(id: string, username: string, signal: AbortSignal): Prom
 
 /** `playing`: verder spelen tegen Stockfish vanaf zet `startPly`, in plaats van de review. */
 export function ReviewPage({ id, startPly, playing, settings, onChange }: { id: string; startPly: number; playing: boolean; settings: Settings; onChange: (s: Settings) => void }) {
-  const { username, depth } = settings
+  const { depth } = settings
+  // Tegen de bot kun je ook spelen zonder naam van chess.com.
+  const username = settings.username || (isBot(id) ? t('You', 'Jij') : '')
   const [game, setGame] = useState<Game | null>(null)
   const [review, setReview] = useState<GameReview | null>(null)
   const [progress, setProgress] = useState(0)
@@ -57,20 +65,20 @@ export function ReviewPage({ id, startPly, playing, settings, onChange }: { id: 
     return () => ctrl.abort()
   }, [id, username, depth, attempt])
 
-  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href="#/games">{t('Back to your games', 'Terug naar je partijen')}</a></div> : <p className="muted">{t('Loading game…', 'Partij laden…')}</p>}</div>
-  if (playing) return <PlayFrom game={game} ply={startPly} settings={settings} onChange={onChange} />
+  if (!game) return <div className="page">{error ? <div className="notice"><p>{error}</p><a href={isBot(id) ? BOT_HREF : '#/games'}>{t('Back to your games', 'Terug naar je partijen')}</a></div> : <p className="muted">{t('Loading game…', 'Partij laden…')}</p>}</div>
+  if (playing) return <PlayFrom game={game} username={username} ply={startPly} settings={settings} onChange={onChange} />
   return <Viewer {...{ game, review, progress, error, username, startPly }} redo={() => { setReview(null); setAttempt((n) => n + 1) }} />
 }
 
-function PlayFrom({ game, ply, settings, onChange }: { game: Game; ply: number; settings: Settings; onChange: (s: Settings) => void }) {
+function PlayFrom({ game, username, ply, settings, onChange }: { game: Game; username: string; ply: number; settings: Settings; onChange: (s: Settings) => void }) {
   const { moves } = useMemo(() => loadMoves(game.pgn), [game])
   const at = Math.min(ply, moves.length), fen = moves[at - 1]?.after ?? moves[0]?.before ?? new Chess().fen()
   const move = Math.floor(at / 2) + 1
   return (
     <div className="page wide">
       <div className="heading"><div><a className="back" href={`#/game/${game.id}/${at}`}>← {t('Back to the review', 'Terug naar de review')}</a><h1>{t('Play on against Stockfish', 'Verder tegen Stockfish')}</h1></div></div>
-      <PlayOut key={fen} fen={fen} me={colorOf(game, settings.username)} settings={settings} onChange={onChange}
-        intro={t(`You continue your game against ${sides(game, settings.username).them.name} from move ${move}.`, `Je speelt je partij tegen ${sides(game, settings.username).them.name} verder vanaf zet ${move}.`)} />
+      <PlayOut key={fen} fen={fen} me={colorOf(game, username)} settings={settings} onChange={onChange}
+        intro={t(`You continue your game against ${sides(game, username).them.name} from move ${move}.`, `Je speelt je partij tegen ${sides(game, username).them.name} verder vanaf zet ${move}.`)} />
     </div>
   )
 }
@@ -98,7 +106,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
     return { moves, start: moves[0]?.before ?? chess.fen() }
   }, [game])
   const times = useMemo(() => clocks(game.pgn), [game])
-  const me = colorOf(game, username)
+  const me = colorOf(game, username), bot = isBot(game.id)
   const lesson = useMemo(() => lessonFor(game, username), [game, username])
   const [ply, setPly] = useState(Math.min(startPly, moves.length))
   const [view, setView] = useState<Color>(me)
@@ -151,7 +159,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
     // De klok van een speler verandert alleen bij diens eigen zetten.
     let k = ply - 1
     if (k >= 0 && moves[k].color !== c) k--
-    return <div className="player"><Side color={c} title={c === 'w' ? t('White', 'Wit') : t('Black', 'Zwart')} /><b>{p.name}</b><span className="muted">{p.rating}</span>{times[k] && <time>{times[k]}</time>}</div>
+    return <div className="player"><Side color={c} title={c === 'w' ? t('White', 'Wit') : t('Black', 'Zwart')} /><b>{p.name}</b>{p.rating > 0 && <span className="muted">{p.rating}</span>}{times[k] && <time>{times[k]}</time>}</div>
   }
   const step = (icon: keyof typeof ICON, label: string, target: number, disabled: boolean) =>
     <button onClick={() => go(target)} disabled={disabled} aria-label={label}>{ICON[icon]}{'︎'}</button>
@@ -180,7 +188,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
       <section className="panel">
         <header>
           <h1>{t('Against', 'Tegen')} {sides(game, username).them.name}</h1>
-          <p className="muted">{openingOf(game)}. <a href={game.url} target="_blank" rel="noreferrer">{t('View on chess.com', 'Bekijk op chess.com')}</a></p>
+          {bot ? <p className="muted"><a href={BOT_HREF}>{t('To your games against the bot', 'Naar je partijen tegen de bot')}</a></p> : <p className="muted">{openingOf(game)}. <a href={game.url} target="_blank" rel="noreferrer">{t('View on chess.com', 'Bekijk op chess.com')}</a></p>}
         </header>
 
         {!review && (error
@@ -196,7 +204,7 @@ function Viewer({ game, review, progress, error, username, startPly, redo }: Vie
                 <p>{t('Step through with the arrow keys or click a move.', 'Blader met de pijltjestoetsen of klik op een zet.')}</p></Coach>}
             <div className="actions">
               {nextMistake && <button className="primary" onClick={() => go(nextMistake)}>{nextMistake === mistakes[0] ? t('To your first mistake', 'Naar je eerste fout') : t('Your next mistake', 'Volgende fout van jou')}</button>}
-              {mistakes.length > 0 && <a className="button" href={`#/puzzles/mistakes/${game.id}`}>{t('Practise these mistakes', 'Oefen deze fouten')}</a>}
+              {mistakes.length > 0 && !bot && <a className="button" href={`#/puzzles/mistakes/${game.id}`}>{t('Practise these mistakes', 'Oefen deze fouten')}</a>}
               {lesson && <a className="button" href={openingHref(lesson.id)} title={tr(lesson.name)}>{t('Practise this opening', 'Oefen deze opening')}</a>}
               <PlayLink fen={last?.after ?? start} href={playGameHref(game.id, ply)} onClick={() => history.replaceState(history.state, '', `#/game/${game.id}/${ply}`)} />
             </div>

@@ -1,6 +1,7 @@
 import { del, entries, get, set, update } from 'idb-keyval'
 import type { Color, Label } from './analysis'
 import { winFor } from './analysis'
+import { cleanBots, endGame, mergeBots, type BotGame, type BotGames } from './bot'
 import { addResult, alsoDone, complete, dayOf, finishPart, type Days, type Known, type Practiced, type Session, type ThemeStats } from './daily'
 import { factsOf, type GameFacts } from './facts'
 import { afterTry, type FinishPart, type Won, type WonPositions } from './finish'
@@ -171,7 +172,25 @@ export async function endWon(p: FinishPart, how: NonNullable<FinishPart['ended']
   return next
 }
 
-const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt|puzzleRush|openingReviews|mistakeSet|wonPositions)$/
+/** Je partijen tegen de bot. Ze staan los van je echte partijen en tellen nergens in mee. */
+export const getBots = async () => cleanBots(await get<BotGames>('botGames'))
+export const saveBot = (now: BotGame, at = Date.now()) => update<BotGames>('botGames', (old) => ({ ...cleanBots(old), at, now }))
+/** Zet de partij bij de gespeelde. Van een partij die te oud wordt, gaat ook de review weg. */
+export async function endBot(g: BotGame, at = Date.now()): Promise<void> {
+  let gone: string[] = []
+  await update<BotGames>('botGames', (old) => {
+    const before = cleanBots(old), after = endGame(before, g, at)
+    gone = before.done.filter((x) => !after.done.some((y) => y.id === x.id)).map((x) => x.id)
+    return after
+  })
+  if (!gone.length) return
+  const without = <T,>(all: Record<string, T> = {}): Record<string, T> => Object.fromEntries(Object.entries(all).filter(([id]) => !gone.includes(id)))
+  await update<Record<string, Summary>>('summaries', without)
+  await update<Record<string, GameFacts>>('reviewFacts', without)
+  await Promise.all(gone.map((id) => del(`review:${id}`)))
+}
+
+const BACKUP_KEY = /^(review:.+|summaries|settings|puzzleStats|mistakeProgress|openingProgress|endgameProgress|lessonProgress|reviewFacts|reviewBatch|themeStats|trainingSession|trainingDays|practicedAt|puzzleRush|openingReviews|mistakeSet|wonPositions|botGames)$/
 // Instellingen worden samengevoegd: een oude back-up zonder taalkeuze laat je huidige taal staan.
 const MERGED = ['summaries', 'settings', 'mistakeProgress', 'openingProgress', 'endgameProgress', 'lessonProgress', 'reviewFacts', 'trainingDays', 'practicedAt']
 
@@ -208,6 +227,7 @@ export async function importBackup(text: string): Promise<number> {
     else if (key === 'openingReviews') await update<Repeats>(key, (old) => mergeRepeats(old, value as Repeats))
     else if (key === 'wonPositions') await update<WonPositions>(key, (old) => mergeRepeats(old, value as WonPositions))
     else if (key === 'mistakeSet') await update<MistakeSet>(key, (old) => mergeSet(old, value as MistakeSet))
+    else if (key === 'botGames') await update<BotGames>(key, (old) => mergeBots(old, value as BotGames))
     else if (key === 'puzzleRush') await update<RushRecords>(key, (old) => mergeRush(old, value as RushRecords))
     else await (MERGED.includes(key) ? update(key, (old) => ({ ...(old as object), ...value })) : set(key, value))
   return Object.keys(data).filter((k) => k.startsWith('review:')).length

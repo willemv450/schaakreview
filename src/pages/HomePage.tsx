@@ -11,7 +11,7 @@ import { Icon, type IconName } from '../components/Icon'
 import { MiniBoard } from '../components/MiniBoard'
 import { useGames } from '../components/useGames'
 import { dayCount, PART_ICON } from './DailyPage'
-import { openingHref } from '../lib/routes'
+import { BOT_HREF, openingHref } from '../lib/routes'
 
 const DAY = 86_400_000
 
@@ -86,9 +86,10 @@ const NeedName = ({ text }: { text: string }) => (
 
 function GamesCard({ username, games, syncing, error, retry, summaries }: { username: string; games: Game[] | null; syncing: boolean; error: string; retry: () => void; summaries?: Record<string, Summary> }) {
   const title = t('Review Games', 'Partijen reviewen')
-  if (!username) return <Card icon="games" title={title}><NeedName text={t('Add your chess.com username to see your latest games here.', 'Vul je gebruikersnaam van chess.com in om hier je laatste partijen te zien.')} /></Card>
+  const bot = <a className="button" href={BOT_HREF}>{t('Play against Tyrone', 'Speel tegen Tyrone')}</a>
+  if (!username) return <Card icon="games" title={title} actions={bot}><NeedName text={t('Add your chess.com username to see your latest games here.', 'Vul je gebruikersnaam van chess.com in om hier je laatste partijen te zien.')} /></Card>
   if (!games?.length) return (
-    <Card icon="games" title={title}>
+    <Card icon="games" title={title} actions={bot}>
       {error ? <div className="home-empty"><p>{error}</p><button onClick={retry}>{t('Try again', 'Opnieuw proberen')}</button></div>
         : <p className="muted">{syncing ? t('Fetching your games…', 'Je partijen ophalen…') : t('This account has no games yet.', 'Er staan nog geen partijen op dit account.')}</p>}
     </Card>
@@ -100,6 +101,7 @@ function GamesCard({ username, games, syncing, error, retry, summaries }: { user
     <Card icon="games" title={title} actions={<>
       <a className="button primary" href={`#/game/${latest.id}`}>{summaries?.[latest.id] ? t('Open latest review', 'Open laatste review') : t('Review latest game', 'Review laatste partij')}</a>
       <a className="button" href="#/games">{t('All games', 'Alle partijen')}</a>
+      {bot}
     </>}>
       <div className="result-strip" role="img" aria-label={t(`Results of your last ${strip.length} games, oldest first`, `Uitslagen van je laatste ${strip.length} partijen, oudste eerst`)}>
         {strip.map((g) => <i key={g.id} className={resultOf(sides(g, username).me)} />)}

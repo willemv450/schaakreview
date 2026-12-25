@@ -36,8 +36,8 @@ export function replay(fen: string, ucis: string[]): Chess {
   return chess
 }
 
-export function outcome(chess: Chess, me: Color): { kind: 'win' | 'loss' | 'draw'; text: string } | null {
-  if (chess.isCheckmate()) return chess.turn() === me ? { kind: 'loss', text: t('Checkmate. Stockfish wins this time.', 'Schaakmat. Stockfish wint deze keer.') } : { kind: 'win', text: t('Checkmate! You beat Stockfish.', 'Schaakmat! Je wint van Stockfish.') }
+export function outcome(chess: Chess, me: Color, rival = 'Stockfish'): { kind: 'win' | 'loss' | 'draw'; text: string } | null {
+  if (chess.isCheckmate()) return chess.turn() === me ? { kind: 'loss', text: t(`Checkmate. ${rival} wins this time.`, `Schaakmat. ${rival} wint deze keer.`) } : { kind: 'win', text: t(`Checkmate! You beat ${rival}.`, `Schaakmat! Je wint van ${rival}.`) }
   if (chess.isStalemate()) return { kind: 'draw', text: t('Stalemate, so it is a draw.', 'Pat, dus het is remise.') }
   if (chess.isInsufficientMaterial()) return { kind: 'draw', text: t('A draw: neither side has enough pieces left to give mate.', 'Remise: niemand heeft nog genoeg stukken om mat te zetten.') }
   if (chess.isThreefoldRepetition()) return { kind: 'draw', text: t('A draw: the same position for the third time.', 'Remise: drie keer dezelfde stelling.') }

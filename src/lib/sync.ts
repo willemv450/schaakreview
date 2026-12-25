@@ -1,4 +1,5 @@
 import { get, set, update } from 'idb-keyval'
+import { mergeBots, type BotGames } from './bot'
 import { connect, Conflict, type Cloud } from './cloud'
 import { complete, started, type Days, type Session, type ThemeStats } from './daily'
 import type { LessonStates } from './lessons/types'
@@ -54,6 +55,7 @@ const MERGE = {
   puzzleRush: ((a, b) => mergeRush(a, b)) as Same<RushRecords>,
   openingReviews: ((a, b) => mergeRepeats(a, b)) as Same<Repeats>,
   wonPositions: ((a, b) => mergeRepeats(a, b)) as Same<Repeats>,
+  botGames: ((a, b) => mergeBots(a, b)) as Same<BotGames>,
   mistakeSet, settings,
 } as unknown as Record<string, Same<object>>
 
@@ -92,7 +94,7 @@ export async function syncOnce(cloud: Cloud, { mayPull = () => true, now = Date.
 }
 
 /** Pagina's waar je niet midden in iets zit: daar mogen nieuwe gegevens meteen verschijnen. */
-export const quiet = ([page = '', a, b]: string[]) => !page || page === 'games' || (page === 'lessons' && !b) || (page === 'training' && a === 'today' && !b)
+export const quiet = ([page = '', a, b]: string[]) => !page || (page === 'games' && !a) || (page === 'lessons' && !b) || (page === 'training' && a === 'today' && !b)
 
 let line: Promise<unknown> = Promise.resolve(), problem: unknown
 /** Wat er de laatste keer misging; leeg als het lukte. */

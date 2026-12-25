@@ -45,6 +45,9 @@ export function readHash(hash: string): string[] {
 }
 
 export const openingHref = (id: string, kind?: 'quiz' | 'puzzles') => `#/training/openings/${kind ? `${kind}-` : ''}${english(OPENING, id)}`
+/** Een hele partij tegen de bot: kiezen, en spelen. */
+export const BOT_HREF = '#/games/bot'
+export const BOT_PLAY_HREF = `${BOT_HREF}/play`
 /** Verder spelen tegen Stockfish, vanaf een zet uit je partij of vanaf een stelling in een eindspel. */
 export const playGameHref = (id: string, ply: number) => `#/game/${id}/${ply}/play`
 export const playEndgameHref = (id: string, fen: string) => `${endgameHref(id)}/play/${encodeURIComponent(fen)}`
